@@ -22,7 +22,7 @@ export async function crearSolicitud({ servicio, institucion, programa }) {
         institucion,
         programa,
         estado: 'En revisión',
-        solicitante: usuario.nombre,
+        solicitante: usuario?.nombre || "Usuario"
       },
     ])
     .select()

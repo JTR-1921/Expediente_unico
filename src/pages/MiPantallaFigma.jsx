@@ -460,11 +460,7 @@ function Sidebar({
           >
             <Icon name={item.icon} size={20} />
             <span data-name="Navegación lateral / Texto">{item.label}</span>
-            {item.id === "requests" && (
-              <span data-name="Navegación lateral / Texto · 2" className="nav-count">
-                2
-              </span>
-            )}
+            
             {item.id === "inbox" && (
               <span data-name="Navegación lateral / Texto · 12" className="nav-count">
                 12
@@ -643,6 +639,16 @@ function Dashboard({
   onCredential,
   usuario,
 }) {
+  const [solicitudes, setSolicitudes] = useState([]);
+  
+  useEffect(() => {
+  const obtenerSolicitudes()
+    .then((datos) => setSolicitudes(datos))
+    .catch(() => setSolicitudes([]));
+  }, []);
+  const activas = solicitudes.filter((s) => s.estado !== "Disponible");
+  
+
   return (
     <>
       <div data-name="Inicio / Encabezado de pantalla" className="page-intro dashboard-intro">
@@ -725,22 +731,22 @@ function Dashboard({
           </p>
           <div data-name="Inicio / Indicadores académicos" className="stats-row">
             <button data-name="Inicio / Botón" onClick={() => navigate("credentials")}>
-              <strong data-name="Inicio / Texto destacado · 05">
-                05
+              <strong data-name="Inicio / Texto destacado">
+                
                 <span data-name="Inicio / Indicador de color" className="stat-dot green-dot" />
               </strong>
               <span data-name="Inicio / Texto · Credenciales">Credenciales</span>
             </button>
             <button data-name="Inicio / Botón · 02" onClick={() => navigate("requests")}>
-              <strong data-name="Inicio / Texto destacado · 02">
-                02
-                <span data-name="Inicio / Indicador de color · 02" className="stat-dot amber-dot" />
+              <strong data-name="Inicio / Texto destacado ">
+                
+                <span data-name="Inicio / Indicador de color " className="stat-dot amber-dot" />
               </strong>
               <span data-name="Inicio / Texto · Solicitudes activas">Solicitudes activas</span>
             </button>
             <button data-name="Inicio / Botón · 03" onClick={() => navigate("access")}>
-              <strong data-name="Inicio / Texto destacado · 02 · 02">
-                02
+              <strong data-name="Inicio / Texto destacado ">
+                
                 <span data-name="Inicio / Indicador de color · 03" className="stat-dot blue-dot" />
               </strong>
               <span data-name="Inicio / Texto · Accesos compartidos">Accesos compartidos</span>
@@ -1766,7 +1772,7 @@ function NewRequest({ navigate, usuario, institucion }) {
                 </div>
                 <div data-name="Nueva solicitud / Grupo · 11">
                   <dt data-name="Nueva solicitud / Nombre del dato · Programa">Programa</dt>
-                  <dd data-name="Nueva solicitud / Valor del dato · 05">{program}</dd>
+                  <dd data-name="Nueva solicitud / Valor del dato ">{program}</dd>
                 </div>
                 <div data-name="Nueva solicitud / Grupo · 12">
                   <dt data-name="Nueva solicitud / Nombre del dato · Tiempo estimado · 02">
