@@ -1,5 +1,8 @@
 import { Children, isValidElement, useEffect, useRef, useState, } from "react";
 import QRCode from "qrcode";
+import { crearSolicitud, obtenerSolicitudes } from "../services/solicitudesService";
+import { registrarUsuario, obtenerUsuarioPorId } from "../services/usuariosService";
+
 
 function designText(content) {
   return Children.toArray(content)
@@ -384,7 +387,7 @@ const credentials = [
   },
   {
     title: "Récord de notas",
-    subtitle: "Período agosto – diciembre 2026",
+    subtitle: "Período agosto - diciembre 2026",
     institution: "Pontificia Universidad Católica Madre y Maestra",
     short: "PUCMM",
     icon: "file",
@@ -413,6 +416,7 @@ function Sidebar({
   navigate,
   portal,
   onPortal,
+  usuario,
 }) {
   const institutional = [
     { id: "students", label: "Estudiantes", icon: "users" },
@@ -550,7 +554,7 @@ function Sidebar({
           onClick={() => navigate("profile")}
         >
           <span data-name="Navegación lateral / Avatar" className="avatar">
-            {portal === "institution" ? "PU" : portal === "guardian" ? "LF" : "MF"}
+            {portal === "institution" ? "PU" : portal === "guardian" ? "LF" : usuario?.nombre?.split(" ").slice(0, 2).map((n) => n[0]).join("").toUpperCase() || "US"}
           </span>
           <span data-name="Navegación lateral / Texto · 02">
             <strong data-name="Navegación lateral / Texto destacado">
@@ -558,7 +562,7 @@ function Sidebar({
                 ? "Registro PUCMM"
                 : portal === "guardian"
                   ? "Laura Fernández"
-                  : "María Fernández"}
+                  : usuario?.nombre || "Usuario"}
             </strong>
             <small data-name="Navegación lateral / Texto auxiliar">
               {portal === "institution"
@@ -637,6 +641,7 @@ function CredentialCard({ index, onClick }) {
 function Dashboard({
   navigate,
   onCredential,
+  usuario,
 }) {
   return (
     <>
@@ -646,8 +651,8 @@ function Dashboard({
             <span data-name="Inicio / Línea decorativa" className="greeting-line" />
             QUÉ BUENO VERTE DE NUEVO
           </div>
-          <h1 data-name="Inicio / Título principal · Hola, María">
-            Hola, María
+          <h1 data-name="Inicio / Título principal · Hola, usuario">
+            Hola, {usuario?.nombre?.split(" ")[0] || "Bienvenido"}
             <span data-name="Inicio / Texto · ." className="heading-period">
               .
             </span>
@@ -682,10 +687,12 @@ function Dashboard({
           </div>
           <div data-name="Inicio / Datos del estudiante" className="identity-person">
             <span data-name="Inicio / Texto · MF" className="identity-avatar">
-              MF
+              {usuario?.nombre ? usuario.nombre.split(" ").slice(0, 2).map((n) => n[0]).join("").toUpperCase() : "US"}
             </span>
             <div data-name="Inicio / Grupo · 02">
-              <h2 data-name="Inicio / Título de sección · María Fernández">María Fernández</h2>
+              <h2 data-name="Inicio / Título de sección · {usuario}">
+                {usuario?.nombre || "Usuario"}
+              </h2>
               <p data-name="Inicio / Descripción · Estudiante · República Dominicana">
                 Estudiante · República Dominicana
               </p>
@@ -693,9 +700,9 @@ function Dashboard({
           </div>
           <div data-name="Inicio / Identificador y validación" className="identity-bottom">
             <div data-name="Inicio / Grupo · 03">
-              <span data-name="Inicio / Texto · IDENTIFICADOR ÚNICO">IDENTIFICADOR ÚNICO</span>
-              <strong data-name="Inicio / Texto destacado · SF-••••-4F2A">
-                SF-••••-4F2A <Icon name="lock" size={12} />
+              <span data-name="Inicio / Texto · IDENTIFICADOR ÚNICO">{usuario?.identificador_unico || "Sin asignar"}</span>
+              <strong data-name="Inicio / Texto destacado · usuario?.identificador_unico || "Sin asignar>
+                {usuario?.identificador_unico || "Sin asignar"} <Icon name="lock" size={12} />
               </strong>
             </div>
             <span data-name="Inicio / Texto · Identidad verificada" className="identity-verified">
@@ -964,28 +971,28 @@ function Records({
       level: "Primaria",
       name: "Educación básica",
       institution: "Colegio Santa Teresa",
-      period: "2010 – 2018",
+      period: "2010 - 2018",
       status: "Graduada",
     },
     {
       level: "Secundaria",
       name: "Bachillerato · Modalidad académica",
       institution: "Liceo Federico Henríquez y Carvajal",
-      period: "2018 – 2022",
+      period: "2018 - 2022",
       status: "Graduada",
     },
     {
       level: "Técnico",
       name: "Diseño de páginas web",
       institution: "INFOTEP",
-      period: "Enero – junio 2025",
+      period: "Enero - junio 2025",
       status: "Graduada",
     },
     {
       level: "Grado",
       name: "Ingeniería de Sistemas y Computación",
       institution: "PUCMM · Campus Santo Tomás de Aquino",
-      period: "2022 – Actualidad",
+      period: "2022 - Actualidad",
       status: "En curso",
     },
     {
@@ -1495,12 +1502,38 @@ function Success({
     </div>
   );
 }
-function NewRequest({ navigate }) {
+function NewRequest({ navigate, usuario, institucion }) {
   const [step, setStep] = useState(0);
   const [service, setService] = useState("Récord de notas");
-  const [institution, setInstitution] = useState("PUCMM");
+  const [institution, setInstitution] = useState(institucion);
   const [program, setProgram] = useState("Ingeniería de Sistemas y Computación");
   const [agreed, setAgreed] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [solicitudCreada, setSolicitudCreada] = useState(null);
+
+  const manejarContinuar = async (e) => {
+    e.preventDefault();
+    if (step < 3) {
+      setStep(step + 1);
+      return;
+    }
+    try {
+      setGuardando(true);
+      const creada = await crearSolicitud({
+        servicio: service,
+        institucion: institution,
+        programa: program,
+        solicitante: usuario?.nombre || "Usuario"
+      });
+      setSolicitudCreada(creada);
+      setStep(4);
+    } catch (err) {
+      alert("No se pudo guardar la solicitud: " + err.message);
+    } finally {
+      setGuardando(false);
+    }
+  };
+
   if (step === 4)
     return (
       <div data-name="Nueva solicitud / Área del formulario" className="narrow-page">
@@ -1513,7 +1546,7 @@ function NewRequest({ navigate }) {
               NÚMERO DE REFERENCIA
             </span>
             <strong data-name="Nueva solicitud / Texto destacado · SF-2026-00418">
-              SF-2026-00418
+              {solicitudCreada?.referencia}
             </strong>
           </div>
           <dl data-name="Nueva solicitud / Lista de detalles" className="detail-list">
@@ -1555,10 +1588,7 @@ function NewRequest({ navigate }) {
         <form
           data-name="Formulario / Tarjeta del asistente"
           className="card wizard-card"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setStep(step + 1);
-          }}
+          onSubmit={manejarContinuar}
         >
           <span data-name="Nueva solicitud / Texto · PASO DE 4" className="eyebrow">
             PASO {step + 1} DE 4
@@ -1672,8 +1702,8 @@ function NewRequest({ navigate }) {
                   <Icon name="check" />
                   <span data-name="Nueva solicitud / Texto · Vinculación académica">
                     Vinculación académica
-                    <small data-name="Nueva solicitud / Texto auxiliar · María Fernández ·">
-                      María Fernández · {institution}
+                    <small data-name="Nueva solicitud / Texto auxiliar · usuario?.nombre || Usuario} · {institution}">
+                      {usuario?.nombre || "Usuario"} · {institution}
                     </small>
                   </span>
                   <Badge small icon="building" tone="blue">
@@ -1720,8 +1750,8 @@ function NewRequest({ navigate }) {
               >
                 <div data-name="Nueva solicitud / Grupo · 08">
                   <dt data-name="Nueva solicitud / Nombre del dato · Solicitante">Solicitante</dt>
-                  <dd data-name="Nueva solicitud / Valor del dato · María Fernández">
-                    María Fernández
+                  <dd data-name="Nueva solicitud / Valor del dato" > {usuario?.nombre || "Usuario"}
+                    
                   </dd>
                 </div>
                 <div data-name="Nueva solicitud / Grupo · 09">
@@ -1778,7 +1808,7 @@ function NewRequest({ navigate }) {
             >
               {step ? "Anterior" : "Cancelar"}
             </Button>
-            <Button type="submit" disabled={step === 3 && !agreed}>
+            <Button type="submit" disabled={step === 3 && !agreed} loading={guardando}>
               {step === 3 ? "Confirmar solicitud" : "Continuar"}
               <Icon name="arrow" size={16} />
             </Button>
@@ -1925,6 +1955,19 @@ function Tracking({ navigate }) {
 }
 function Requests({ navigate }) {
   const [tab, setTab] = useState("Activas");
+  const [solicitudes, setSolicitudes] = useState([]);
+  const [cargando, setCargando] = useState(true);
+
+  useEffect(() => {
+    obtenerSolicitudes()
+    .then((datos) => setSolicitudes(datos))
+    .catch((err) => console.error("Error cargando solicitudes:", err))
+    .finally(() => setCargando(false));
+  }, []);
+  const activas = solicitudes.filter((s) => s.estado !== "Disponible");
+  const completadas = solicitudes.filter((s) => s.estado === "Disponible");
+  const listaActual = tab === "Activas" ? activas : completadas;
+
   return (
     <>
       <PageTitle
@@ -1945,7 +1988,7 @@ function Requests({ navigate }) {
           >
             {t}
             <span data-name="Mis solicitudes / Contador de pestaña" className="tab-count">
-              {t === "Activas" ? "2" : "1"}
+              {t === "Activas" ? activas.length : completadas.length}
             </span>
           </button>
         ))}
@@ -1963,27 +2006,7 @@ function Requests({ navigate }) {
               </tr>
             </thead>
             <tbody data-name="Mis solicitudes / Cuerpo de tabla">
-              {(tab === "Activas"
-                ? [
-                    ["Récord de notas", "SF-2026-00418", "PUCMM", "20 oct. 2026", "En revisión"],
-                    [
-                      "Certificado de estudios",
-                      "SF-2026-00396",
-                      "UASD",
-                      "19 oct. 2026",
-                      "Asignada",
-                    ],
-                  ]
-                : [
-                    [
-                      "Certificado técnico",
-                      "SF-2026-00312",
-                      "INFOTEP",
-                      "14 oct. 2026",
-                      "Disponible",
-                    ],
-                  ]
-              ).map((r) => (
+              {listaActual.map((r) => (
                 <tr
                   data-name="Mis solicitudes / Fila seleccionable"
                   key={r[1]}
@@ -2011,6 +2034,47 @@ function Requests({ navigate }) {
                   </td>
                 </tr>
               ))}
+                      "19 oct. 2026",
+                      "Asignada",
+                    ],
+                  ]
+                : [
+                    [
+                      "Certificado técnico",
+                      "SF-2026-00312",
+                      "INFOTEP",
+                      "14 oct. 2026",
+                      "Disponible",
+                    ],
+                  ]
+              
+                <tr
+                  data-name="Mis solicitudes / Fila seleccionable"
+                  key={r[1]}
+                  onClick={() => navigate(tab === "Activas" ? "tracking" : "credentials")}
+                  className="clickable-row"
+                >
+                  <td data-name="Mis solicitudes / Celda">
+                    <strong data-name="Mis solicitudes / Texto destacado">{r[0]}</strong>
+                    <small data-name="Mis solicitudes / Texto auxiliar">{r[1]}</small>
+                  </td>
+                  <td data-name="Mis solicitudes / Celda · 02">{r[2]}</td>
+                  <td data-name="Mis solicitudes / Celda · 03">{r[3]}</td>
+                  <td data-name="Mis solicitudes / Celda · 04">
+                    <Badge
+                      tone={
+                        r[4] === "En revisión" ? "amber" : r[4] === "Disponible" ? "green" : "blue"
+                      }
+                      icon={r[4] === "Disponible" ? "check" : "clock"}
+                    >
+                      {r[4]}
+                    </Badge>
+                  </td>
+                  <td data-name="Mis solicitudes / Celda · 05">
+                    <Icon name="chevron" size={17} />
+                  </td>
+                </tr>
+              
             </tbody>
           </table>
         </div>
@@ -2094,14 +2158,7 @@ function Share({
         <form
           data-name="Formulario / Tarjeta del asistente"
           className="card wizard-card"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (step === 0) setStep(1);
-            else {
-              onCreated({ recipient, email, purpose, days, count: selected.length });
-              setStep(2);
-            }
-          }}
+          onSubmit= {manejarRegistro}
         >
           {step === 0 ? (
             <>
@@ -2699,15 +2756,49 @@ function Notifications({ navigate }) {
 
 function Registration({ onComplete, onExit }) {
   const [step, setStep] = useState(0);
-  const [name, setName] = useState("María Fernández");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [docType, setDoctype] = useState("");
+  const [docNumber, setDocNumber] = useState("");
   const [file, setFile] = useState("");
   const [code, setCode] = useState("");
   const [seconds, setSeconds] = useState(45);
+  const [identificadorUnico, setIdentificadorUnico] = useState("");
+  const [guardando, setGuardando] = useState(false);
+
   useEffect(() => {
     if (step !== 2 || seconds === 0) return;
     const t = setTimeout(() => setSeconds(seconds - 1), 1000);
     return () => clearTimeout(t);
   }, [seconds, step]);
+
+  const manejarRegistro = async (e) => {
+    e.preventDefault();
+    if (step < 2) {
+      setStep(step + 1);
+      return;
+    }
+    try {
+      setGuardando(true);
+      const nuevoUsuario = await registrarUsuario({
+        nombre: name,
+        correo: email,
+        telefono: phone,
+        tipo_documento: docType,
+        numero_documento: docNumber,
+        identificador_unico: identificadorUnico
+      });
+      localStorage.setItem("expediente_usuario_id", nuevoUsuario.id);
+      onComplete(nuevoUsuario);
+    } catch (err) {
+      alert("Error al registrar usuario: " + err.message);
+    } finally {
+      setGuardando(false);
+    }
+      
+  
+  };
   return (
     <div data-name={`Registro / Paso ${step + 1} de 3`} className="registration-layout">
       <div data-name="Registro / Panel de bienvenida" className="registration-brand">
@@ -2765,11 +2856,7 @@ function Registration({ onComplete, onExit }) {
         </div>
         <form
           data-name="Registro / Formulario"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (step < 2) setStep(step + 1);
-            else onComplete();
-          }}
+          onSubmit= {manejarRegistro}
         >
           <Stepper labels={["Tu información", "Tu identidad", "Tu seguridad"]} current={step} />
           <span data-name="Registro / Texto · PASO DE 3" className="eyebrow">
@@ -2787,7 +2874,7 @@ function Registration({ onComplete, onExit }) {
               ? "Crea tu billetera académica. Lo que has logrado merece estar contigo."
               : step === 1
                 ? "Verifica tu identidad para vincular tus registros de forma segura."
-                : "Ingresa el código de 6 dígitos enviado a tu teléfono terminado en 4821."}
+                : `Ingresa el código de 6 dígitos enviado a tu teléfono terminado en ${phone.replace(/\D/g, "").slice(-4) || "0000"}.`}
           </p>
           {step === 0 && (
             <>
@@ -2802,20 +2889,41 @@ function Registration({ onComplete, onExit }) {
               </Field>
               <Field label="Correo electrónico">
                 <input
-                  data-name="Registro / Campo · maria.fernandez@correo.com"
+                  data-name="Registro / Campo · Correo electrónico"
                   type="email"
                   autoComplete="email"
                   required
-                  placeholder="maria.fernandez@correo.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                 />
               </Field>
               <Field label="Teléfono celular">
                 <input
-                  data-name="Registro / Campo · +1 (809) 555-4821"
+                  data-name="Registro / Campo · Teléfono celular"
                   type="tel"
                   autoComplete="tel"
                   required
-                  placeholder="+1 (809) 555-4821"
+                  placeholder="+1 (809) 000-0000"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                />
+              </Field>
+              <Field label="tipo de documento">
+                <select data-name="Registro / Selector · Tipo de documento">
+                  <option data-name="Registro / Opción · Tipo de documento">Cédula</option>
+                  <option data-name="Registro / Opción · Tipo de documento · 02">Pasaporte</option>
+                  <option data-name="Registro / Opción · Tipo de documento · 03">
+                    Acta de nacimiento
+                  </option>
+                </select>
+              </Field>
+              <Field label="Número de documento">
+                <input
+                  data-name="Registro / Campo · Número de documento"
+                  required
+                  placeholder="000-0000000-0"
+                  value={docNumber}
+                  onChange={(e) => setDocNumber(e.target.value)}
                 />
               </Field>
               <Info icon="lock">
@@ -2839,6 +2947,8 @@ function Registration({ onComplete, onExit }) {
                   data-name="Registro / Campo · 000-0000000-0"
                   required
                   placeholder="000-0000000-0"
+                  value={docNumber}
+                  onChange={(e) => setDocNumber(e.target.value)}
                 />
               </Field>
               <Field label="Foto del documento">
@@ -4169,6 +4279,7 @@ function Profile({
   navigate,
   portal,
   setPortal,
+  usuario,
 }) {
   return (
     <>
@@ -4179,18 +4290,18 @@ function Profile({
       <div data-name="Perfil / Área de perfil" className="profile-layout">
         <div data-name="Perfil / Tarjeta de identidad" className="card profile-card">
           <span data-name="Perfil / Avatar del perfil" className="profile-large-avatar">
-            {portal === "guardian" ? "LF" : portal === "institution" ? "PU" : "MF"}
+          {portal === "guardian" ? "LF" : portal === "institution" ? "PU" :  usuario?.nombre?.split(" ").slice(0, 2).map((n) => n[0]).join("").toUpperCase() || "US"}
           </span>
           <h2 data-name="Perfil / Título de sección">
             {portal === "guardian"
               ? "Laura Fernández"
               : portal === "institution"
                 ? "Registro PUCMM"
-                : "María Fernández"}
+                : usuario?.nombre || "Usuario"}
           </h2>
           <p data-name="Perfil / Descripción">
             {portal === "student"
-              ? "SF-••••-4F2A"
+              ? usuario?.identificador_unico || "Sin asignar"
               : portal === "guardian"
                 ? "Tutora legal verificada"
                 : "Administrador institucional"}
@@ -4199,13 +4310,13 @@ function Profile({
           <dl data-name="Perfil / Lista de detalles" className="detail-list">
             <div data-name="Perfil / Grupo">
               <dt data-name="Perfil / Nombre del dato · Correo electrónico">Correo electrónico</dt>
-              <dd data-name="Perfil / Valor del dato · maria.fernandez@correo.com">
-                maria.fernandez@correo.com
+              <dd data-name="Perfil / Valor del dato">
+                {usuario?.correo || "Sin correo registrado"}
               </dd>
             </div>
             <div data-name="Perfil / Grupo · 02">
               <dt data-name="Perfil / Nombre del dato · Teléfono">Teléfono</dt>
-              <dd data-name="Perfil / Valor del dato · +1 (809) •••-4821">+1 (809) •••-4821</dd>
+              <dd data-name="Perfil / Valor del dato ">{usuario?.telefono || "Sin teléfono registrado"}</dd>
             </div>
             <div data-name="Perfil / Grupo · 03">
               <dt data-name="Perfil / Nombre del dato · País">País</dt>
@@ -4265,7 +4376,8 @@ function Profile({
 
 export default function App() {
   const publicParam = new URLSearchParams(window.location.search).get("verificar");
-  const [page, setPage] = useState(publicParam ? "verify" : "home");
+  const [usuario, setUsuario] = useState(null);
+  const [page, setPage] = useState(publicParam ? "verify" : "register");
   const [portal, setPortal] = useState("student");
   const [credential, setCredential] = useState(0);
   const [toast, setToast] = useState("");
@@ -4275,6 +4387,19 @@ export default function App() {
   const [submittedSearch, setSubmittedSearch] = useState("");
   const [mobileMenu, setMobileMenu] = useState(false);
   const mainRef = useRef(null);
+
+
+  useEffect(() => {
+    const idGuardado = localStorage.getItem("expediente_usuario_id");
+    if (idGuardado) {
+      obtenerUsuarioPorId(idGuardado)
+      .then((u) => {
+        setUsuario(u);
+        if (!publicParam) setPage("home");
+      })
+      .catch(() => localStorage.removeItem("expediente_usuario_id"));
+    }
+  }, []);
   const navigate = (next) => {
     setPage(next);
     setMobileMenu(false);
@@ -4299,9 +4424,10 @@ export default function App() {
   if (page === "register")
     return (
       <Registration
-        onComplete={() => {
+        onComplete={(nuevoUsuario) => {
+          setUsuario(nuevoUsuario);
           navigate("home");
-          notify("¡Bienvenida, María! Tu billetera está lista.");
+          notify(`¡Bienvenida/o, ${nuevoUsuario.nombre.split(" ")[0]}! Tu billetera está lista.`);
         }}
         onExit={() => navigate("home")}
       />
@@ -4344,7 +4470,7 @@ export default function App() {
     reports: "Reportes",
   };
   let content;
-  if (page === "home") content = <Dashboard navigate={navigate} onCredential={onCredential} />;
+  if (page === "home") content = <Dashboard navigate={navigate} onCredential={onCredential} usuario={usuario} />;
   else if (["credentials", "trajectory", "results"].includes(page))
     content = (
       <Records
@@ -4358,7 +4484,7 @@ export default function App() {
   else if (page === "detail")
     content = <CredentialDetail index={credential} navigate={navigate} notify={notify} />;
   else if (page === "requests") content = <Requests navigate={navigate} />;
-  else if (page === "new-request") content = <NewRequest navigate={navigate} />;
+  else if (page === "new-request") content = <NewRequest navigate={navigate} usuario={usuario} />;
   else if (page === "tracking") content = <Tracking navigate={navigate} />;
   else if (page === "share")
     content = <Share navigate={navigate} onCreated={(r) => setShares([...shares, r])} />;
@@ -4377,7 +4503,7 @@ export default function App() {
   else if (page === "rectification") content = <Rectification navigate={navigate} />;
   else if (page === "notifications") content = <Notifications navigate={navigate} />;
   else if (page === "profile")
-    content = <Profile navigate={navigate} portal={portal} setPortal={changePortal} />;
+    content = <Profile navigate={navigate} portal={portal} setPortal={changePortal} usuario={usuario} />;
   else if (page === "inbox") content = <InstitutionInbox notify={notify} />;
   else if (page === "imports") content = <BulkImport />;
   else if (page === "guardian") content = <Guardian notify={notify} />;
@@ -4387,7 +4513,7 @@ export default function App() {
       data-name={`Pantalla / ${portal === "institution" ? "Institución" : portal === "guardian" ? "Tutor legal" : "Estudiante"} / ${labels[page] || page}`}
       className={`app-shell portal-${portal}`}
     >
-      <Sidebar page={page} navigate={navigate} portal={portal} onPortal={changePortal} />
+      <Sidebar navigate={navigate} onPortal={changePortal} page={page} portal={portal} usuario={usuario} />
       <div data-name="Aplicación / Espacio de trabajo" className="app-body">
         <header data-name="Aplicación / Barra superior" className="topbar">
           <div data-name="Aplicación / Ruta de navegación" className="desktop-breadcrumb">
