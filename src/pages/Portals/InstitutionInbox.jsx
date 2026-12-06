@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { useApp } from "../../context/AppContext";
-import { obtenerSolicitudes } from "../../services/solicitudesService";
+import {
+  actualizarEstadoSolicitud,
+  obtenerSolicitudes,
+} from "../../services/solicitudesService";
 import { formatearFecha, obtenerIniciales } from "../../utils/formato";
 import { Badge, Button, PageTitle, StatusBadge } from "../../components/ui";
 
@@ -8,6 +11,7 @@ export default function InstitutionInbox() {
   const { notify } = useApp();
   const [rows, setRows] = useState([]);
   const [cargando, setCargando] = useState(true);
+  const [actualizandoId, setActualizandoId] = useState(null);
 
   useEffect(() => {
     obtenerSolicitudes()
@@ -16,15 +20,22 @@ export default function InstitutionInbox() {
       .finally(() => setCargando(false));
   }, []);
 
-  const avanzarEstado = (id) => {
-    setRows((prev) =>
-      prev.map((r) =>
-        r.id === id
-          ? { ...r, estado: r.estado === "En revisión" ? "Disponible" : "En revisión" }
-          : r
-      )
-    );
-    notify("Estado de solicitud actualizado en vista institucional.");
+  const aprobarYEnviar = async (solicitud) => {
+    if (solicitud.estado === "Disponible") return;
+
+    try {
+      setActualizandoId(solicitud.id);
+      const actualizada = await actualizarEstadoSolicitud(solicitud.id, "Disponible");
+
+      setRows((prev) =>
+        prev.map((r) => (r.id === solicitud.id ? actualizada : r))
+      );
+      notify(`Solicitud ${solicitud.referencia} aprobada y emitida en Supabase.`);
+    } catch (err) {
+      alert("No se pudo actualizar la solicitud: " + err.message);
+    } finally {
+      setActualizandoId(null);
+    }
   };
 
   return (
@@ -65,34 +76,47 @@ export default function InstitutionInbox() {
                   </td>
                 </tr>
               ) : (
-                rows.map((r) => (
-                  <tr key={r.id}>
-                    <td>
-                      <strong>{r.referencia}</strong>
-                    </td>
-                    <td>
-                      <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                        <span className="avatar" style={{ width: 28, height: 28, fontSize: 11 }}>
-                          {obtenerIniciales(r.solicitante)}
-                        </span>
-                        <div>
-                          <strong>{r.solicitante}</strong>
-                          <small style={{ display: "block" }}>{r.programa}</small>
+                rows.map((r) => {
+                  const yaEmitida = r.estado === "Disponible";
+                  const procesando = actualizandoId === r.id;
+
+                  return (
+                    <tr key={r.id}>
+                      <td>
+                        <strong>{r.referencia}</strong>
+                      </td>
+                      <td>
+                        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                          <span className="avatar" style={{ width: 28, height: 28, fontSize: 11 }}>
+                            {obtenerIniciales(r.solicitante)}
+                          </span>
+                          <div>
+                            <strong>{r.solicitante}</strong>
+                            <small style={{ display: "block" }}>{r.programa}</small>
+                          </div>
                         </div>
-                      </div>
-                    </td>
-                    <td>{r.servicio}</td>
-                    <td>{formatearFecha(r.created_at)}</td>
-                    <td>
-                      <StatusBadge status={r.estado} />
-                    </td>
-                    <td>
-                      <Button variant="secondary" onClick={() => avanzarEstado(r.id)}>
-                        {r.estado === "Disponible" ? "Emitida" : "Aprobar y emitir"}
-                      </Button>
-                    </td>
-                  </tr>
-                ))
+                      </td>
+                      <td>{r.servicio}</td>
+                      <td>{formatearFecha(r.created_at)}</td>
+                      <td>
+                        <StatusBadge status={r.estado} />
+                      </td>
+                      <td>
+                        <Button
+                          variant={yaEmitida ? "ghost" : "secondary"}
+                          disabled={yaEmitida || procesando}
+                          onClick={() => aprobarYEnviar(r)}
+                        >
+                          {procesando
+                            ? "Emitiendo..."
+                            : yaEmitida
+                              ? "Emitida"
+                              : "Aprobar y emitir"}
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
