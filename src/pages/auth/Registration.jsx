@@ -11,7 +11,7 @@ export default function Registration() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [docType, setDocType] = useState("Cédula");
+  const [docType, setDocType] = useState("");
   const [docNumber, setDocNumber] = useState("");
   const [file, setFile] = useState("");
   const [code, setCode] = useState("");
@@ -45,7 +45,11 @@ export default function Registration() {
       localStorage.setItem("expediente_usuario_id", nuevoUsuario.id);
       setUsuario(nuevoUsuario);
       navigate("home");
-      notify(`¡Bienvenida/o, ${primerNombre(nuevoUsuario.nombre)}! Tu billetera está lista.`);
+      notify(
+        nuevoUsuario.yaExistia
+          ? `¡Bienvenida/o de nuevo, ${primerNombre(nuevoUsuario.nombre)}! Tu billetera está lista.`
+          :
+        `¡Bienvenida/o, ${primerNombre(nuevoUsuario.nombre)}! Tu billetera está lista.`);
     } catch (err) {
       alert("Error al registrar usuario: " + err.message);
     } finally {
