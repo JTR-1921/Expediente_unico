@@ -2,8 +2,10 @@ import { AppProvider, useApp } from "./context/AppContext";
 import Sidebar from "./components/Sidebar";
 import { Icon, Logo } from "./components/ui";
 
+import Login from "./pages/auth/Login";
 import Registration from "./pages/auth/Registration";
 import PublicVerification from "./pages/auth/PublicVerification";
+
 
 import Dashboard from "./pages/student/Dashboard";
 import Records from "./pages/student/Records";
@@ -46,6 +48,7 @@ const PAGE_LABELS = {
 
 function MainShell() {
   const {
+    usuario,
     cargandoSesion,
     page,
     navigate,
@@ -66,7 +69,7 @@ function MainShell() {
       </div>
     );
   }
-
+  
   if (page === "register") return <Registration />;
 
   if (page.startsWith("verify")) {
@@ -80,6 +83,7 @@ function MainShell() {
             : "valid";
     return <PublicVerification key={page} initialStatus={status} />;
   }
+  if (!usuario || page === "login") return <Login />;
 
   let content;
   if (page === "home") content = <Dashboard />;

@@ -5110,3 +5110,77 @@ td small {
   justify-content: space-between;
   margin-bottom: 12px;
 }
+
+
+/* Refuerzo de botones y alineación de íconos en todas las vistas */
+button.btn,
+.intro-actions button.btn,
+.registration-content form button.btn,
+.wizard-card button.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border-radius: 12px;
+  font-size: 0.925rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+button.btn svg {
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+button.btn.full-width,
+.registration-content form button.btn.full-width,
+.wizard-card button.btn.full-width {
+  display: flex;
+  width: 100%;
+  margin-top: 12px;
+}
+
+button.btn.btn-primary {
+  background: #172143;
+  color: #ffffff;
+}
+
+button.btn.btn-primary:hover:not(:disabled) {
+  background: #223061;
+}
+
+button.btn.btn-secondary,
+.intro-actions button.btn.btn-secondary {
+  background: #ffffff;
+  color: #172143;
+  border-color: #cbd5e1;
+}
+
+button.btn.btn-secondary:hover:not(:disabled),
+.intro-actions button.btn.btn-secondary:hover:not(:disabled) {
+  background: #f1f5f9;
+}
+
+button.btn.btn-ghost {
+  background: transparent;
+  color: #475569;
+}
+
+button.btn.btn-ghost:hover:not(:disabled) {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+button.btn.btn-danger {
+  background: #fef2f2;
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+button.btn.btn-danger:hover:not(:disabled) {
+  background: #fee2e2;
+}

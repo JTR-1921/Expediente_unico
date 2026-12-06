@@ -8,7 +8,7 @@ export function AppProvider({ children }) {
 
   const [usuario, setUsuario] = useState(null);
   const [cargandoSesion, setCargandoSesion] = useState(true);
-  const [page, setPage] = useState(publicParam ? "verify" : "register");
+  const [page, setPage] = useState(publicParam ? "verify" : "login");
   const [portal, setPortal] = useState("student");
   const [toast, setToast] = useState("");
   const [mobileMenu, setMobileMenu] = useState(false);
@@ -71,7 +71,7 @@ export function AppProvider({ children }) {
   const cerrarSesion = () => {
     localStorage.removeItem("expediente_usuario_id");
     setUsuario(null);
-    setPage("register");
+    setPage("login");
   };
 
   return (

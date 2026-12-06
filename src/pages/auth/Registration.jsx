@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useApp } from "../../context/AppContext";
-import { registrarUsuario } from "../../services/usuariosService";
+import { registrarUsuario, verificarUsuarioExistente } from "../../services/usuariosService";
 import { primerNombre } from "../../utils/formato";
 import { Badge, Button, Field, Icon, Info, Logo, Stepper } from "../../components/ui";
 
@@ -11,7 +11,8 @@ export default function Registration() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [docType, setDocType] = useState("");
+  const [password, setPassword] = useState("");
+  const [docType, setDocType] = useState("Cédula");
   const [docNumber, setDocNumber] = useState("");
   const [file, setFile] = useState("");
   const [code, setCode] = useState("");
@@ -28,30 +29,55 @@ export default function Registration() {
 
   const manejarRegistro = async (e) => {
     e.preventDefault();
-    if (step < 2) {
-      setStep(step + 1);
-      return;
-    }
 
     try {
       setGuardando(true);
+
+      // Validar en el Paso 1 si el correo ya tiene cuenta
+      if (step === 0) {
+        const yaExiste = await verificarUsuarioExistente({ correo: email });
+        if (yaExiste) {
+          notify("Este correo ya está registrado. Te redirigimos al inicio de sesión.");
+          navigate("login");
+          return;
+        }
+        setStep(1);
+        return;
+      }
+
+      // Validar en el Paso 2 si el documento ya tiene cuenta
+      if (step === 1) {
+        const yaExiste = await verificarUsuarioExistente({ numero_documento: docNumber });
+        if (yaExiste) {
+          notify("Este documento ya está vinculado a una cuenta. Inicia sesión para entrar.");
+          navigate("login");
+          return;
+        }
+        setStep(2);
+        return;
+      }
+
+      // Paso 3: Crear usuario nuevo en Supabase
       const nuevoUsuario = await registrarUsuario({
         nombre: name.trim(),
         correo: email.trim(),
         telefono: phone.trim(),
+        contrasena: password,
         tipo_documento: docType,
         numero_documento: docNumber.trim(),
       });
+
       localStorage.setItem("expediente_usuario_id", nuevoUsuario.id);
       setUsuario(nuevoUsuario);
       navigate("home");
-      notify(
-        nuevoUsuario.yaExistia
-          ? `¡Bienvenida/o de nuevo, ${primerNombre(nuevoUsuario.nombre)}! Tu billetera está lista.`
-          :
-        `¡Bienvenida/o, ${primerNombre(nuevoUsuario.nombre)}! Tu billetera está lista.`);
+      notify(`¡Bienvenida/o, ${primerNombre(nuevoUsuario.nombre)}! Tu billetera está lista.`);
     } catch (err) {
-      alert("Error al registrar usuario: " + err.message);
+      if (err.code === "USUARIO_EXISTENTE") {
+        notify(err.message);
+        navigate("login");
+      } else {
+        alert("Error al registrar usuario: " + err.message);
+      }
     } finally {
       setGuardando(false);
     }
@@ -89,9 +115,9 @@ export default function Registration() {
       </div>
 
       <div className="registration-content">
-        <button type="button" className="back-link" onClick={() => navigate("home")}>
+        <button type="button" className="back-link" onClick={() => navigate("login")}>
           <Icon name="arrow" size={16} />
-          Explorar el prototipo
+          Ya tengo una cuenta · Iniciar sesión
         </button>
 
         <div className="registration-mobile-logo">
@@ -147,8 +173,19 @@ export default function Registration() {
                   onChange={(e) => setPhone(e.target.value)}
                 />
               </Field>
+              <Field label="Crea una contraseña" hint="Mínimo 6 caracteres para iniciar sesión luego.">
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={6}
+                  required
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </Field>
               <Info icon="lock">
-                Tu cédula sirve para vincular tus registros. Nunca es tu contraseña.
+                Tu cédula solo sirve para vincular tus registros. Nunca será tu contraseña.
               </Info>
             </>
           )}
@@ -226,7 +263,13 @@ export default function Registration() {
           )}
 
           <Button type="submit" className="full-width" disabled={guardando}>
-            {step === 2 ? (guardando ? "Registrando..." : "Verificar y entrar") : "Continuar"}
+            {step === 2
+              ? guardando
+                ? "Registrando..."
+                : "Verificar y crear cuenta"
+              : guardando
+                ? "Verificando..."
+                : "Continuar"}
             <Icon name="arrow" size={17} />
           </Button>
           {step > 0 && (
@@ -234,9 +277,16 @@ export default function Registration() {
               Volver al paso anterior
             </Button>
           )}
-          <p className="terms">
-            Al continuar, aceptas los términos de uso y la política de privacidad de esta
-            demostración.
+          <p className="terms" style={{ marginTop: "18px", textAlign: "center", fontSize: "14px", color: "#6b7280" }}>
+            ¿Ya tienes una cuenta?{" "}
+            <button
+              type="button"
+              className="inline-link"
+              onClick={() => navigate("login")}
+              
+            >
+              Inicia sesión aquí
+            </button>
           </p>
         </form>
 
