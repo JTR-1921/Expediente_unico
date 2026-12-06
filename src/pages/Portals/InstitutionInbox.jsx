@@ -21,7 +21,7 @@ export default function InstitutionInbox() {
   }, []);
 
   const aprobarYEnviar = async (solicitud) => {
-    if (solicitud.estado === "Disponible") return;
+    if (solicitud.estado === "Disponible" || solicitud.estado === "Cancelada") return;
 
     try {
       setActualizandoId(solicitud.id);
@@ -78,6 +78,7 @@ export default function InstitutionInbox() {
               ) : (
                 rows.map((r) => {
                   const yaEmitida = r.estado === "Disponible";
+                  const yaCancelada = r.estado === "Cancelada";
                   const procesando = actualizandoId === r.id;
 
                   return (
@@ -103,15 +104,17 @@ export default function InstitutionInbox() {
                       </td>
                       <td>
                         <Button
-                          variant={yaEmitida ? "ghost" : "secondary"}
-                          disabled={yaEmitida || procesando}
+                          variant={yaEmitida || yaCancelada ? "ghost" : "secondary"}
+                          disabled={yaEmitida || yaCancelada || procesando}
                           onClick={() => aprobarYEnviar(r)}
                         >
                           {procesando
                             ? "Emitiendo..."
                             : yaEmitida
                               ? "Emitida"
-                              : "Aprobar y emitir"}
+                              : yaCancelada
+                                ? "Cancelada"
+                                : "Aprobar y emitir"}
                         </Button>
                       </td>
                     </tr>

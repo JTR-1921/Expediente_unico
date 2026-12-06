@@ -231,7 +231,9 @@ export function StatusBadge({ status }) {
     Emitida: { tone: "green", icon: "shield" },
     Disponible: { tone: "green", icon: "check" },
     Rechazada: { tone: "red", icon: "close" },
+    Cancelada: { tone: "red", icon: "close" },
   };
+  
   const cfg = map[status] || { tone: "gray", icon: "clock" };
   return (
     <Badge tone={cfg.tone} icon={cfg.icon} small>

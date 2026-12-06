@@ -14,7 +14,7 @@ export default function Dashboard() {
       .catch(() => setSolicitudes([]));
   }, []);
 
-  const activas = solicitudes.filter((s) => s.estado !== "Disponible");
+  const activas = solicitudes.filter((s) => s.estado !== "Disponible" && s.estado !== "Cancelada");
   const fechaHoy = formatearFecha(new Date().toISOString());
 
   return (

@@ -17,9 +17,20 @@ export default function Requests() {
       .finally(() => setCargando(false));
   }, []);
 
-  const activas = solicitudes.filter((s) => s.estado !== "Disponible");
+  const activas = solicitudes.filter(
+    (s) => s.estado !== "Disponible" && s.estado !== "Cancelada"
+  );
   const completadas = solicitudes.filter((s) => s.estado === "Disponible");
-  const listaActual = tab === "Activas" ? activas : completadas;
+  const canceladas = solicitudes.filter((s) => s.estado === "Cancelada");
+
+  const listaActual =
+    tab === "Activas" ? activas : tab === "Completadas" ? completadas : canceladas;
+
+  const conteos = {
+    Activas: activas.length,
+    Completadas: completadas.length,
+    Canceladas: canceladas.length,
+  };
 
   return (
     <>
@@ -33,7 +44,7 @@ export default function Requests() {
       </PageTitle>
 
       <div className="tabs">
-        {["Activas", "Completadas"].map((t) => (
+        {["Activas", "Completadas", "Canceladas"].map((t) => (
           <button
             type="button"
             key={t}
@@ -41,9 +52,7 @@ export default function Requests() {
             onClick={() => setTab(t)}
           >
             {t}
-            <span className="tab-count">
-              {t === "Activas" ? activas.length : completadas.length}
-            </span>
+            <span className="tab-count">{conteos[t]}</span>
           </button>
         ))}
       </div>
@@ -79,7 +88,7 @@ export default function Requests() {
                     key={r.id}
                     onClick={() => {
                       setSolicitudActiva(r);
-                      navigate(tab === "Activas" ? "tracking" : "credentials");
+                      navigate(tab === "Completadas" ? "credentials" : "tracking");
                     }}
                     className="clickable-row"
                   >

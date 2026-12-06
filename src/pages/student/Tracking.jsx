@@ -1,9 +1,13 @@
+import { useState } from "react";
 import { useApp } from "../../context/AppContext";
+import { actualizarEstadoSolicitud } from "../../services/solicitudesService";
 import { formatearFecha } from "../../utils/formato";
-import { Button, Icon, PageTitle, StatusBadge } from "../../components/ui";
+import { Button, Icon, Info, Modal, PageTitle, StatusBadge } from "../../components/ui";
 
 export default function Tracking() {
-  const { navigate, solicitudActiva } = useApp();
+  const { navigate, notify, solicitudActiva, setSolicitudActiva } = useApp();
+  const [mostrarModal, setMostrarModal] = useState(false);
+  const [cancelando, setCancelando] = useState(false);
 
   if (!solicitudActiva) {
     return (
@@ -26,6 +30,24 @@ export default function Tracking() {
     );
   }
 
+  const esDisponible = solicitudActiva.estado === "Disponible";
+  const esCancelada = solicitudActiva.estado === "Cancelada";
+  const puedeCancelar = !esDisponible && !esCancelada;
+
+  const manejarCancelar = async () => {
+    try {
+      setCancelando(true);
+      const actualizada = await actualizarEstadoSolicitud(solicitudActiva.id, "Cancelada");
+      setSolicitudActiva(actualizada);
+      setMostrarModal(false);
+      notify(`Solicitud ${solicitudActiva.referencia} cancelada.`);
+    } catch (err) {
+      alert("No se pudo cancelar la solicitud: " + err.message);
+    } finally {
+      setCancelando(false);
+    }
+  };
+
   const fechaCreacion = formatearFecha(solicitudActiva.created_at);
   const steps = [
     {
@@ -43,26 +65,26 @@ export default function Tracking() {
     {
       title: "En revisión",
       text: "Estamos validando tu historial académico.",
-      date: "En curso",
-      state: solicitudActiva.estado === "Disponible" ? "complete" : "in-progress",
+      date: esCancelada ? "Cancelada" : "En curso",
+      state: esDisponible ? "complete" : esCancelada ? "" : "in-progress",
     },
     {
       title: "Aprobada",
       text: "La institución aprobará tu documento.",
-      date: solicitudActiva.estado === "Disponible" ? fechaCreacion : "Pendiente",
-      state: solicitudActiva.estado === "Disponible" ? "complete" : "",
+      date: esDisponible ? fechaCreacion : "Pendiente",
+      state: esDisponible ? "complete" : "",
     },
     {
       title: "Emitida",
       text: "Tu documento recibirá una firma institucional.",
-      date: solicitudActiva.estado === "Disponible" ? fechaCreacion : "Pendiente",
-      state: solicitudActiva.estado === "Disponible" ? "complete" : "",
+      date: esDisponible ? fechaCreacion : "Pendiente",
+      state: esDisponible ? "complete" : "",
     },
     {
       title: "Disponible",
       text: "Aparecerá en tu billetera, listo para compartir.",
-      date: solicitudActiva.estado === "Disponible" ? fechaCreacion : "Pendiente",
-      state: solicitudActiva.estado === "Disponible" ? "complete" : "",
+      date: esDisponible ? fechaCreacion : "Pendiente",
+      state: esDisponible ? "complete" : "",
     },
   ];
 
@@ -72,7 +94,14 @@ export default function Tracking() {
         title="Cada paso, a la vista"
         description="Sigue el recorrido de tu solicitud."
         back={() => navigate("requests")}
-      />
+      >
+        {puedeCancelar && (
+          <Button variant="danger" icon="close" onClick={() => setMostrarModal(true)}>
+            Cancelar solicitud
+          </Button>
+        )}
+      </PageTitle>
+
       <div className="tracking-layout">
         <div className="card tracking-card">
           <div className="table-header">
@@ -85,6 +114,13 @@ export default function Tracking() {
             </div>
             <StatusBadge status={solicitudActiva.estado} />
           </div>
+
+          {esCancelada && (
+            <Info icon="alert">
+              Esta solicitud fue cancelada y ya no será procesada por la institución. Si aún
+              necesitas el documento, puedes iniciar una nueva solicitud.
+            </Info>
+          )}
 
           <div className="tracking-stepper">
             {steps.map((s) => (
@@ -111,6 +147,27 @@ export default function Tracking() {
           </div>
         </div>
       </div>
+
+      {mostrarModal && (
+        <Modal title="¿Cancelar esta solicitud?" onClose={() => !cancelando && setMostrarModal(false)}>
+          <p>
+            Vas a cancelar tu solicitud de <strong>{solicitudActiva.servicio}</strong> (
+            {solicitudActiva.referencia}). Esta acción detendrá el trámite de inmediato.
+          </p>
+          <div style={{ display: "flex", gap: "10px", marginTop: "18px" }}>
+            <Button variant="danger" disabled={cancelando} onClick={manejarCancelar}>
+              {cancelando ? "Cancelando..." : "Sí, cancelar solicitud"}
+            </Button>
+            <Button
+              variant="ghost"
+              disabled={cancelando}
+              onClick={() => setMostrarModal(false)}
+            >
+              Volver
+            </Button>
+          </div>
+        </Modal>
+      )}
     </>
   );
 }
