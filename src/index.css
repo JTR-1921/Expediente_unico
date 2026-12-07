@@ -5353,3 +5353,71 @@ div.toast span {
     transform: none;
   }
 }
+/* Menú lateral fijo y adaptado al alto de cualquier ventana sin barra gris */
+@media (min-width: 901px) {
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow-y: auto;
+    scrollbar-width: none; /* Oculta la barra en Firefox sin bloquear el scroll */
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 16px 14px;
+    box-sizing: border-box;
+  }
+
+  .sidebar::-webkit-scrollbar {
+    display: none; /* Oculta la barra en Chrome, Edge y Brave */
+  }
+
+  .sidebar-header,
+  .sidebar-brand,
+  .sidebar > button:first-child,
+  .sidebar > div:first-child {
+    margin-bottom: 10px;
+  }
+
+  .sidebar nav,
+  .sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .sidebar nav button,
+  .sidebar nav a,
+  .sidebar-nav button,
+  .sidebar-nav a {
+    padding-top: 8px;
+    padding-bottom: 8px;
+    min-height: 36px;
+  }
+
+  .sidebar-privacy,
+  .privacy-card,
+  .sidebar-card {
+    padding: 12px 14px;
+    margin-top: 8px;
+    margin-bottom: 8px;
+  }
+
+  .sidebar-privacy p,
+  .privacy-card p,
+  .sidebar-card p {
+    font-size: 0.78rem;
+    line-height: 1.3;
+    margin: 4px 0 6px;
+  }
+
+  .sidebar-footer,
+  .sidebar-bottom {
+    padding-top: 8px;
+    margin-top: 0;
+    gap: 6px;
+  }
+}

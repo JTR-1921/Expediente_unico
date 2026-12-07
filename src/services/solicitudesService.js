@@ -32,17 +32,27 @@ export async function crearSolicitud({ servicio, institucion, programa, solicita
   return data;
 }
 
-export async function actualizarEstadoSolicitud(id, nuevoEstado) {
+
+export async function actualizarEstadoSolicitud(id, nuevoEstado, observacion = null) {
+  const payload = { estado: nuevoEstado };
+  if (observacion !== null) {
+    payload.observacion = observacion;
+  }
+
   const { data, error } = await supabase
     .from("solicitudes")
-    .update({ estado: nuevoEstado })
+    .update(payload)
     .eq("id", id)
     .select()
     .single();
 
-  if (error) throw error;
+  if (error) {
+    throw new Error("Error al actualizar el estado: " + error.message);
+  }
+
   return data;
 }
+
 export async function emitirConConstancia(id, archivo) {
   let documento_url = null;
   let documento_nombre = null;

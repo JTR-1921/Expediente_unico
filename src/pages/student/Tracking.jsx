@@ -1,173 +1,253 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useApp } from "../../context/AppContext";
-import { actualizarEstadoSolicitud } from "../../services/solicitudesService";
+import { obtenerSolicitudes } from "../../services/solicitudesService";
 import { formatearFecha } from "../../utils/formato";
-import { Button, Icon, Info, Modal, PageTitle, StatusBadge } from "../../components/ui";
+import { Badge, Button, Icon, Info, PageTitle, StatusBadge } from "../../components/ui";
+
+const PASOS_TRAMITE = [
+  {
+    numero: 1,
+    titulo: "Solicitud recibida",
+    descripcion: "Tu trámite ingresó correctamente a la bandeja de la institución.",
+  },
+  {
+    numero: 2,
+    titulo: "En revisión académica",
+    descripcion: "El departamento de registro valida tu historial y requisitos.",
+  },
+  {
+    numero: 3,
+    titulo: "En proceso de emisión",
+    descripcion: "Tu documento fue aprobado y está en firma y sellado digital.",
+  },
+  {
+    numero: 4,
+    titulo: "Disponible en tu expediente",
+    descripcion: "La constancia oficial fue emitida y cargada a tu billetera.",
+  },
+];
+
+function obtenerIndicePaso(estado) {
+  if (estado === "Disponible") return 4;
+  if (estado === "En emisión") return 3;
+  if (estado === "En revisión") return 2;
+  return 1; // "Recibida" o "Pendiente"
+}
 
 export default function Tracking() {
-  const { navigate, notify, solicitudActiva, setSolicitudActiva } = useApp();
-  const [mostrarModal, setMostrarModal] = useState(false);
-  const [cancelando, setCancelando] = useState(false);
+  const { navigate, solicitudActiva, setSolicitudActiva } = useApp();
+  const [solicitud, setSolicitud] = useState(solicitudActiva);
+  const [cargando, setCargando] = useState(true);
 
-  if (!solicitudActiva) {
+  const sincronizarSolicitud = () => {
+    setCargando(true);
+    obtenerSolicitudes()
+      .then((lista) => {
+        if (!lista || lista.length === 0) return;
+        const encontrada = solicitudActiva
+          ? lista.find((item) => item.id === solicitudActiva.id) || lista[0]
+          : lista[0];
+        setSolicitud(encontrada);
+        setSolicitudActiva(encontrada);
+      })
+      .catch((err) => console.error("Error sincronizando tracking:", err.message))
+      .finally(() => setCargando(false));
+  };
+
+  useEffect(() => {
+    sincronizarSolicitud();
+  }, []);
+
+  if (cargando && !solicitud) {
     return (
-      <>
-        <PageTitle
-          title="Cada paso, a la vista"
-          description="Sigue el recorrido de tus solicitudes."
-          back={() => navigate("requests")}
-        />
-        <div className="card" style={{ padding: "32px", textAlign: "center" }}>
-          <h3>No has seleccionado ninguna solicitud</h3>
-          <p style={{ margin: "8px 0 20px" }}>
-            Selecciona una solicitud desde tu lista o crea una nueva para ver su seguimiento.
-          </p>
-          <Button icon="plus" onClick={() => navigate("new-request")}>
-            Nueva solicitud
-          </Button>
-        </div>
-      </>
+      <div className="card" style={{ padding: "32px", textAlign: "center" }}>
+        Cargando seguimiento del trámite...
+      </div>
     );
   }
 
-  const esDisponible = solicitudActiva.estado === "Disponible";
-  const esCancelada = solicitudActiva.estado === "Cancelada";
-  const puedeCancelar = !esDisponible && !esCancelada;
+  if (!solicitud) {
+    return (
+      <div className="card" style={{ padding: "32px", textAlign: "center" }}>
+        <h3>No hay solicitudes para rastrear</h3>
+        <p style={{ margin: "8px 0 20px" }}>
+          Crea una solicitud para ver su progreso etapa por etapa.
+        </p>
+        <Button icon="plus" onClick={() => navigate("new-request")}>
+          Nueva solicitud
+        </Button>
+      </div>
+    );
+  }
 
-  const manejarCancelar = async () => {
-    try {
-      setCancelando(true);
-      const actualizada = await actualizarEstadoSolicitud(solicitudActiva.id, "Cancelada");
-      setSolicitudActiva(actualizada);
-      setMostrarModal(false);
-      notify(`Solicitud ${solicitudActiva.referencia} cancelada.`);
-    } catch (err) {
-      alert("No se pudo cancelar la solicitud: " + err.message);
-    } finally {
-      setCancelando(false);
-    }
-  };
-
-  const fechaCreacion = formatearFecha(solicitudActiva.created_at);
-  const steps = [
-    {
-      title: "Presentada",
-      text: "Recibimos tu solicitud correctamente.",
-      date: fechaCreacion,
-      state: "complete",
-    },
-    {
-      title: "Asignada",
-      text: `Asignada al departamento de Registro de ${solicitudActiva.institucion}.`,
-      date: fechaCreacion,
-      state: "complete",
-    },
-    {
-      title: "En revisión",
-      text: "Estamos validando tu historial académico.",
-      date: esCancelada ? "Cancelada" : "En curso",
-      state: esDisponible ? "complete" : esCancelada ? "" : "in-progress",
-    },
-    {
-      title: "Aprobada",
-      text: "La institución aprobará tu documento.",
-      date: esDisponible ? fechaCreacion : "Pendiente",
-      state: esDisponible ? "complete" : "",
-    },
-    {
-      title: "Emitida",
-      text: "Tu documento recibirá una firma institucional.",
-      date: esDisponible ? fechaCreacion : "Pendiente",
-      state: esDisponible ? "complete" : "",
-    },
-    {
-      title: "Disponible",
-      text: "Aparecerá en tu billetera, listo para compartir.",
-      date: esDisponible ? fechaCreacion : "Pendiente",
-      state: esDisponible ? "complete" : "",
-    },
-  ];
+  const cancelada = solicitud.estado === "Cancelada";
+  const pasoActual = obtenerIndicePaso(solicitud.estado);
 
   return (
     <>
       <PageTitle
-        title="Cada paso, a la vista"
-        description="Sigue el recorrido de tu solicitud."
-        back={() => navigate("requests")}
+        title={`Seguimiento · ${solicitud.referencia}`}
+        description={`${solicitud.servicio} · ${solicitud.institucion}`}
       >
-        {puedeCancelar && (
-          <Button variant="danger" icon="close" onClick={() => setMostrarModal(true)}>
-            Cancelar solicitud
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          <Button variant="secondary" icon="clock" onClick={sincronizarSolicitud}>
+            Actualizar estado
           </Button>
-        )}
+          <Button variant="ghost" onClick={() => navigate("requests")}>
+            Volver a solicitudes
+          </Button>
+        </div>
       </PageTitle>
 
-      <div className="tracking-layout">
-        <div className="card tracking-card">
-          <div className="table-header">
-            <div>
-              <span className="eyebrow">{solicitudActiva.referencia}</span>
-              <h2>{solicitudActiva.servicio}</h2>
-              <p>
-                {solicitudActiva.institucion} · {solicitudActiva.programa}
-              </p>
-            </div>
-            <StatusBadge status={solicitudActiva.estado} />
+      <div className="card" style={{ padding: "24px", marginBottom: "18px" }}>
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: "12px",
+            marginBottom: "20px",
+            paddingBottom: "16px",
+            borderBottom: "1px solid #e2e8f0",
+          }}
+        >
+          <div>
+            <span className="eyebrow">CREADA EL {formatearFecha(solicitud.created_at)}</span>
+            <h2 style={{ margin: "4px 0 0" }}>{solicitud.servicio}</h2>
+            <p style={{ margin: "4px 0 0" }}>
+              {solicitud.institucion} · {solicitud.programa}
+            </p>
           </div>
-
-          {esCancelada && (
-            <Info icon="alert">
-              Esta solicitud fue cancelada y ya no será procesada por la institución. Si aún
-              necesitas el documento, puedes iniciar una nueva solicitud.
-            </Info>
-          )}
-
-          <div className="tracking-stepper">
-            {steps.map((s) => (
-              <div className={`tracking-step ${s.state}`} key={s.title}>
-                <span className="track-node">
-                  <Icon
-                    name={
-                      s.state === "complete"
-                        ? "check"
-                        : s.state === "in-progress"
-                          ? "clock"
-                          : "lock"
-                    }
-                    size={17}
-                  />
-                </span>
-                <div>
-                  <strong>{s.title}</strong>
-                  <p>{s.text}</p>
-                  <small>{s.date}</small>
-                </div>
-              </div>
-            ))}
-          </div>
+          <StatusBadge status={solicitud.estado} />
         </div>
+
+        {cancelada ? (
+          <div
+            style={{
+              padding: "18px",
+              borderRadius: "12px",
+              background: "#fef2f2",
+              border: "1px solid #fecaca",
+              color: "#991b1b",
+            }}
+          >
+            <strong>Esta solicitud fue cancelada por la institución</strong>
+            <p style={{ margin: "6px 0 0" }}>
+              {solicitud.observacion ||
+                "Comunícate con registro académico o envía una nueva solicitud."}
+            </p>
+          </div>
+        ) : (
+          <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+            {PASOS_TRAMITE.map((paso) => {
+              const completado = paso.numero < pasoActual || solicitud.estado === "Disponible";
+              const activo = paso.numero === pasoActual && solicitud.estado !== "Disponible";
+
+              return (
+                <div
+                  key={paso.numero}
+                  style={{
+                    display: "flex",
+                    alignItems: "flex-start",
+                    gap: "14px",
+                    padding: "14px 16px",
+                    borderRadius: "12px",
+                    background: activo ? "#eff6ff" : completado ? "#f0fdf4" : "#f8fafc",
+                    border: activo
+                      ? "1px solid #93c5fd"
+                      : completado
+                        ? "1px solid #bbf7d0"
+                        : "1px solid #e2e8f0",
+                  }}
+                >
+                  <div
+                    style={{
+                      width: "28px",
+                      height: "28px",
+                      borderRadius: "50%",
+                      flexShrink: 0,
+                      display: "grid",
+                      placeItems: "center",
+                      fontWeight: 700,
+                      fontSize: "0.85rem",
+                      background: completado
+                        ? "#16a34a"
+                        : activo
+                          ? "#2563eb"
+                          : "#cbd5e1",
+                      color: "#ffffff",
+                    }}
+                  >
+                    {completado ? <Icon name="check" size={14} /> : paso.numero}
+                  </div>
+
+                  <div style={{ flex: 1 }}>
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: "8px",
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <strong>{paso.titulo}</strong>
+                      {completado && <Badge tone="green">Completado</Badge>}
+                      {activo && <Badge tone="blue">En curso</Badge>}
+                    </div>
+                    <p style={{ margin: "4px 0 0", fontSize: "0.9rem" }}>
+                      {paso.descripcion}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {solicitud.estado === "Disponible" && (
+          <div
+            style={{
+              marginTop: "20px",
+              paddingTop: "16px",
+              borderTop: "1px solid #e2e8f0",
+              display: "flex",
+              gap: "10px",
+              flexWrap: "wrap",
+            }}
+          >
+            <Button onClick={() => navigate("credentials")}>
+              Ver en Mi expediente
+            </Button>
+            {solicitud.documento_url && (
+              <a
+                href={solicitud.documento_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  padding: "10px 16px",
+                  borderRadius: "10px",
+                  background: "#172143",
+                  color: "#ffffff",
+                  fontWeight: 600,
+                  fontSize: "0.9rem",
+                  textDecoration: "none",
+                }}
+              >
+                Abrir constancia PDF
+              </a>
+            )}
+          </div>
+        )}
       </div>
 
-      {mostrarModal && (
-        <Modal title="¿Cancelar esta solicitud?" onClose={() => !cancelando && setMostrarModal(false)}>
-          <p>
-            Vas a cancelar tu solicitud de <strong>{solicitudActiva.servicio}</strong> (
-            {solicitudActiva.referencia}). Esta acción detendrá el trámite de inmediato.
-          </p>
-          <div style={{ display: "flex", gap: "10px", marginTop: "18px" }}>
-            <Button variant="danger" disabled={cancelando} onClick={manejarCancelar}>
-              {cancelando ? "Cancelando..." : "Sí, cancelar solicitud"}
-            </Button>
-            <Button
-              variant="ghost"
-              disabled={cancelando}
-              onClick={() => setMostrarModal(false)}
-            >
-              Volver
-            </Button>
-          </div>
-        </Modal>
-      )}
+      <Info icon="shield">
+        Cada cambio de etapa queda auditado por la institución emisora y se sincroniza
+        automáticamente con tu expediente.
+      </Info>
     </>
   );
 }

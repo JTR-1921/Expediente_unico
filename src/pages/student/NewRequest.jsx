@@ -8,11 +8,11 @@ export default function NewRequest() {
 
   const [step, setStep] = useState(0);
   const [service, setService] = useState("Récord de notas");
-  const [institution, setInstitution] = useState("PUCMM");
-  const [program, setProgram] = useState("Ingeniería de Sistemas y Computación");
+  const [institution, setInstitution] = useState("");
+  const [program, setProgram] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [guardando, setGuardando] = useState(false);
-  const [solicitudCreada, setSolicitudCreada] = useState(null);
+  const [solicitudCreada, setSolicitudCreada] = useState("Recibida");
 
   const manejarContinuar = async (e) => {
     e.preventDefault();
