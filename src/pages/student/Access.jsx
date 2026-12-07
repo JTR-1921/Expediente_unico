@@ -3,7 +3,8 @@ import { useApp } from "../../context/AppContext";
 import { Badge, Button, Icon, Info, Modal, PageTitle, SectionHeading } from "../../components/ui";
 
 export default function Access() {
-  const { usuario, navigate, shares, notify } = useApp();
+  const { usuario, navigate, shares, share, notify } = useApp();
+  const listaShares = Array.isArray(shares) ? shares : Array.isArray(share) ? share : [];
   const [revokedIndexes, setRevokedIndexes] = useState([]);
   const [confirmTarget, setConfirmTarget] = useState(null);
 
@@ -27,7 +28,7 @@ export default function Access() {
 
       <SectionHeading title="Accesos compartidos" />
 
-      {shares.length === 0 ? (
+      {listaShares.length === 0 ? (
         <div className="card" style={{ padding: "32px", textAlign: "center", marginBottom: "24px" }}>
           <h3>Aún no has compartido tu expediente</h3>
           <p style={{ margin: "8px 0 20px" }}>
@@ -39,7 +40,7 @@ export default function Access() {
         </div>
       ) : (
         <div className="access-grid">
-          {shares.map((s, i) => {
+          {listaShares.map((s, i) => {
             const isRevoked = revokedIndexes.includes(i);
             return (
               <div className="card access-card" key={`${s.recipient}-${i}`}>
@@ -114,7 +115,7 @@ export default function Access() {
                         <strong>{usuario?.nombre || "Usuario"}</strong>
                         <small>Titular del expediente</small>
                       </td>
-                      <td>Revocó el acceso de {shares[idx]?.recipient}</td>
+                      <td>Revocó el acceso de {listaShares[idx]?.recipient}</td>
                       <td>Hoy · Ahora</td>
                       <td>
                         <Badge icon="alert" tone="red" small>
@@ -137,7 +138,7 @@ export default function Access() {
       {confirmTarget !== null && (
         <Modal title="¿Cerrar esta puerta?" onClose={() => setConfirmTarget(null)}>
           <p>
-            Al revocar el acceso de <strong>{shares[confirmTarget]?.recipient}</strong>, el enlace
+            Al revocar el acceso de <strong>{listaShares[confirmTarget]?.recipient}</strong>, el enlace
             dejará de funcionar inmediatamente.
           </p>
           <div style={{ display: "flex", gap: "10px", marginTop: "16px" }}>
