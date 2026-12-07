@@ -1,6 +1,17 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../../context/AppContext";
-import { Badge, Button, Icon, Info, PageTitle, RecordTabs, SectionHeading } from "../../components/ui";
+import { obtenerSolicitudes } from "../../services/solicitudesService";
+import { formatearFecha } from "../../utils/formato";
+import {
+  Badge,
+  Button,
+  Icon,
+  Info,
+  PageTitle,
+  RecordTabs,
+  SectionHeading,
+  StatusBadge,
+} from "../../components/ui";
 
 const TIMELINE_INICIAL = [
   { level: "Primaria", name: "Sin registros aún", institution: "Aún no hay registros", period: "", status: "Sin registros" },
@@ -12,12 +23,63 @@ const TIMELINE_INICIAL = [
 ];
 
 export default function Records() {
-  const { page, navigate, submittedSearch } = useApp();
+  const { usuario, page, navigate, submittedSearch, setCredencialActiva } = useApp();
   const [filter, setFilter] = useState(submittedSearch || "");
   const [provenance, setProvenance] = useState("Todos los documentos");
-
-  const credentials = [];
+  const [credentials, setCredentials] = useState([]);
+  const [cargando, setCargando] = useState(true);
   const grades = [];
+
+  useEffect(() => {
+    setFilter(submittedSearch || "");
+  }, [submittedSearch]);
+
+  useEffect(() => {
+    obtenerSolicitudes()
+      .then((datos) => {
+        const emitidas = (datos || [])
+          .filter((s) => s.estado === "Disponible")
+          .map((s) => ({
+            id: s.id,
+            code: s.referencia,
+            title: s.servicio,
+            institution: s.institucion,
+            program: s.programa,
+            date: formatearFecha(s.created_at),
+            status: "Disponible",
+            provenance: "Oficial verificado",
+            holder: s.solicitante || usuario?.nombre || "Estudiante",
+            documento_url: s.documento_url,
+            documento_nombre: s.documento_nombre,
+          }));
+        setCredentials(emitidas);
+      })
+      .catch((err) => console.error("Error cargando credenciales:", err.message))
+      .finally(() => setCargando(false));
+  }, [usuario?.nombre]);
+
+  const credencialesFiltradas = useMemo(() => {
+    const q = filter.trim().toLowerCase();
+    return credentials.filter((c) => {
+      const coincideTexto =
+        !q ||
+        c.title.toLowerCase().includes(q) ||
+        c.institution.toLowerCase().includes(q) ||
+        c.code.toLowerCase().includes(q);
+
+      const coincideProcedencia =
+        provenance === "Todos los documentos" ||
+        provenance === "Institucional" ||
+        c.provenance === provenance;
+
+      return coincideTexto && coincideProcedencia;
+    });
+  }, [credentials, filter, provenance]);
+
+  const abrirDetalle = (credencial) => {
+    setCredencialActiva(credencial);
+    navigate("detail");
+  };
 
   return (
     <>
@@ -55,7 +117,11 @@ export default function Records() {
             </select>
           </div>
 
-          {credentials.length === 0 ? (
+          {cargando ? (
+            <div className="card" style={{ padding: "32px", textAlign: "center" }}>
+              Cargando credenciales emitidas...
+            </div>
+          ) : credencialesFiltradas.length === 0 ? (
             <div className="card" style={{ padding: "32px", textAlign: "center" }}>
               <h3>Aún no tienes credenciales emitidas</h3>
               <p style={{ margin: "8px 0 20px" }}>
@@ -65,7 +131,104 @@ export default function Records() {
                 Solicitar mi primer documento
               </Button>
             </div>
-          ) : null}
+          ) : (
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))",
+                gap: "16px",
+                marginBottom: "20px",
+              }}
+            >
+              {credencialesFiltradas.map((cred) => (
+                <div
+                  key={cred.id}
+                  className="card"
+                  style={{
+                    padding: "20px",
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "space-between",
+                    gap: "14px",
+                  }}
+                >
+                  <div>
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: "8px",
+                        marginBottom: "10px",
+                      }}
+                    >
+                      <span className="eyebrow">{cred.code}</span>
+                      <StatusBadge status={cred.status} />
+                    </div>
+
+                    <h3 style={{ margin: "0 0 6px" }}>{cred.title}</h3>
+                    <p style={{ margin: 0, fontSize: "0.92rem" }}>
+                      {cred.institution} · {cred.program}
+                    </p>
+
+                    {cred.documento_url && (
+                      <span
+                        style={{
+                          display: "inline-block",
+                          marginTop: "10px",
+                          fontSize: "0.82rem",
+                          fontWeight: 600,
+                          color: "#0f766e",
+                        }}
+                      >
+                        ● Constancia oficial adjunta ({cred.documento_nombre || "PDF"})
+                      </span>
+                    )}
+                  </div>
+
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: "10px",
+                      paddingTop: "12px",
+                      borderTop: "1px solid #e2e8f0",
+                      fontSize: "0.85rem",
+                    }}
+                  >
+                    <span>Emitida: {cred.date}</span>
+
+                    <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+                      {cred.documento_url && (
+                        <a
+                          href={cred.documento_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{
+                            fontWeight: 600,
+                            color: "#2563eb",
+                            textDecoration: "underline",
+                          }}
+                        >
+                          Ver PDF
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        className="inline-link"
+                        onClick={() => abrirDetalle(cred)}
+                        style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}
+                      >
+                        Detalle <Icon name="arrow" size={14} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
           <Info icon="shield">
             La procedencia de cada documento siempre está visible. Solo las instituciones

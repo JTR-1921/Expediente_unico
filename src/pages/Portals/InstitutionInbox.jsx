@@ -1,40 +1,74 @@
 import { useEffect, useState } from "react";
 import { useApp } from "../../context/AppContext";
 import {
-  actualizarEstadoSolicitud,
+  emitirConConstancia,
   obtenerSolicitudes,
 } from "../../services/solicitudesService";
-import { formatearFecha, obtenerIniciales } from "../../utils/formato";
-import { Badge, Button, PageTitle, StatusBadge } from "../../components/ui";
+import { formatearFecha } from "../../utils/formato";
+import {
+  Button,
+  Icon,
+  Info,
+  Modal,
+  PageTitle,
+  StatusBadge,
+} from "../../components/ui";
 
 export default function InstitutionInbox() {
   const { notify } = useApp();
-  const [rows, setRows] = useState([]);
+  const [solicitudes, setSolicitudes] = useState([]);
   const [cargando, setCargando] = useState(true);
-  const [actualizandoId, setActualizandoId] = useState(null);
+
+  // Estados para el modal de subida de constancia
+  const [solicitudAprobando, setSolicitudAprobando] = useState(null);
+  const [archivoSeleccionado, setArchivoSeleccionado] = useState(null);
+  const [subiendo, setSubiendo] = useState(false);
+
+  const cargarSolicitudes = () => {
+    setCargando(true);
+    obtenerSolicitudes()
+      .then((datos) => setSolicitudes(datos || []))
+      .catch((err) => console.error("Error cargando bandeja:", err.message))
+      .finally(() => setCargando(false));
+  };
 
   useEffect(() => {
-    obtenerSolicitudes()
-      .then((datos) => setRows(datos))
-      .catch(() => setRows([]))
-      .finally(() => setCargando(false));
+    cargarSolicitudes();
   }, []);
 
-  const aprobarYEnviar = async (solicitud) => {
-    if (solicitud.estado === "Disponible" || solicitud.estado === "Cancelada") return;
+  const abrirModalEmision = (solicitud) => {
+    setSolicitudAprobando(solicitud);
+    setArchivoSeleccionado(null);
+  };
+
+  const confirmarEmision = async (e) => {
+    e.preventDefault();
+    if (!solicitudAprobando) return;
+
+    if (!archivoSeleccionado) {
+      alert("Por favor selecciona el archivo PDF o imagen de la constancia.");
+      return;
+    }
 
     try {
-      setActualizandoId(solicitud.id);
-      const actualizada = await actualizarEstadoSolicitud(solicitud.id, "Disponible");
-
-      setRows((prev) =>
-        prev.map((r) => (r.id === solicitud.id ? actualizada : r))
+      setSubiendo(true);
+      const actualizada = await emitirConConstancia(
+        solicitudAprobando.id,
+        archivoSeleccionado
       );
-      notify(`Solicitud ${solicitud.referencia} aprobada y emitida en Supabase.`);
+
+      setSolicitudes((prev) =>
+        prev.map((item) => (item.id === actualizada.id ? actualizada : item))
+      );
+      notify(
+        `Constancia emitida y cargada al expediente de ${solicitudAprobando.solicitante || "estudiante"}.`
+      );
+      setSolicitudAprobando(null);
+      setArchivoSeleccionado(null);
     } catch (err) {
-      alert("No se pudo actualizar la solicitud: " + err.message);
+      alert(err.message);
     } finally {
-      setActualizandoId(null);
+      setSubiendo(false);
     }
   };
 
@@ -42,11 +76,11 @@ export default function InstitutionInbox() {
     <>
       <PageTitle
         title="Bandeja de solicitudes"
-        description="Gestiona y emite las solicitudes recibidas de los estudiantes."
+        description="Revisa los trámites pendientes, adjunta la constancia oficial y emítela al expediente del estudiante."
       >
-        <Badge tone="blue" icon="building">
-          Registro Académico
-        </Badge>
+        <Button variant="secondary" icon="clock" onClick={cargarSolicitudes}>
+          Actualizar lista
+        </Button>
       </PageTitle>
 
       <div className="card table-card">
@@ -55,8 +89,8 @@ export default function InstitutionInbox() {
             <thead>
               <tr>
                 <th>Referencia</th>
-                <th>Estudiante</th>
-                <th>Servicio</th>
+                <th>Solicitante</th>
+                <th>Documento solicitado</th>
                 <th>Fecha</th>
                 <th>Estado</th>
                 <th>Acción</th>
@@ -66,20 +100,19 @@ export default function InstitutionInbox() {
               {cargando ? (
                 <tr>
                   <td colSpan={6} style={{ textAlign: "center", padding: "24px" }}>
-                    Cargando bandeja institucional...
+                    Cargando solicitudes recibidas...
                   </td>
                 </tr>
-              ) : rows.length === 0 ? (
+              ) : solicitudes.length === 0 ? (
                 <tr>
                   <td colSpan={6} style={{ textAlign: "center", padding: "24px" }}>
-                    No hay solicitudes registradas todavía.
+                    No hay solicitudes registradas aún.
                   </td>
                 </tr>
               ) : (
-                rows.map((r) => {
+                solicitudes.map((r) => {
                   const yaEmitida = r.estado === "Disponible";
                   const yaCancelada = r.estado === "Cancelada";
-                  const procesando = actualizandoId === r.id;
 
                   return (
                     <tr key={r.id}>
@@ -87,35 +120,48 @@ export default function InstitutionInbox() {
                         <strong>{r.referencia}</strong>
                       </td>
                       <td>
-                        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                          <span className="avatar" style={{ width: 28, height: 28, fontSize: 11 }}>
-                            {obtenerIniciales(r.solicitante)}
-                          </span>
-                          <div>
-                            <strong>{r.solicitante}</strong>
-                            <small style={{ display: "block" }}>{r.programa}</small>
-                          </div>
-                        </div>
+                        <strong>{r.solicitante || "Estudiante"}</strong>
+                        <small>{r.programa}</small>
                       </td>
-                      <td>{r.servicio}</td>
+                      <td>
+                        <strong>{r.servicio}</strong>
+                        <small>{r.institucion}</small>
+                      </td>
                       <td>{formatearFecha(r.created_at)}</td>
                       <td>
                         <StatusBadge status={r.estado} />
                       </td>
                       <td>
-                        <Button
-                          variant={yaEmitida || yaCancelada ? "ghost" : "secondary"}
-                          disabled={yaEmitida || yaCancelada || procesando}
-                          onClick={() => aprobarYEnviar(r)}
-                        >
-                          {procesando
-                            ? "Emitiendo..."
-                            : yaEmitida
+                        <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                          <Button
+                            variant={yaEmitida || yaCancelada ? "ghost" : "secondary"}
+                            disabled={yaEmitida || yaCancelada}
+                            onClick={() => abrirModalEmision(r)}
+                          >
+                            {yaEmitida
                               ? "Emitida"
                               : yaCancelada
                                 ? "Cancelada"
-                                : "Aprobar y emitir"}
-                        </Button>
+                                : "Subir y emitir"}
+                          </Button>
+
+                          {r.documento_url && (
+                            <a
+                              href={r.documento_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={r.documento_nombre || "Ver constancia"}
+                              style={{
+                                fontSize: "0.85rem",
+                                fontWeight: 600,
+                                color: "#2563eb",
+                                textDecoration: "underline",
+                              }}
+                            >
+                              Ver archivo
+                            </a>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -125,6 +171,77 @@ export default function InstitutionInbox() {
           </table>
         </div>
       </div>
+
+      {solicitudAprobando && (
+        <Modal
+          title="Emitir constancia al expediente"
+          onClose={() => !subiendo && setSolicitudAprobando(null)}
+        >
+          <form onSubmit={confirmarEmision}>
+            <p style={{ marginBottom: "14px" }}>
+              Estás aprobando <strong>{solicitudAprobando.servicio}</strong> (
+              {solicitudAprobando.referencia}) para{" "}
+              <strong>{solicitudAprobando.solicitante || "el estudiante"}</strong>.
+            </p>
+
+            <div
+              style={{
+                border: "2px dashed #cbd5e1",
+                borderRadius: "12px",
+                padding: "18px",
+                background: "#f8fafc",
+                marginBottom: "16px",
+              }}
+            >
+              <label
+                htmlFor="archivo-constancia"
+                style={{
+                  display: "block",
+                  fontWeight: 600,
+                  marginBottom: "8px",
+                  cursor: "pointer",
+                }}
+              >
+                Selecciona la constancia firmada (PDF, PNG o JPG):
+              </label>
+
+              <input
+                id="archivo-constancia"
+                type="file"
+                accept=".pdf,.png,.jpg,.jpeg"
+                disabled={subiendo}
+                onChange={(e) => setArchivoSeleccionado(e.target.files?.[0] || null)}
+              />
+
+              {archivoSeleccionado && (
+                <p style={{ marginTop: "10px", fontSize: "0.88rem", color: "#0f766e" }}>
+                  <Icon name="check" size={14} /> Archivo listo:{" "}
+                  <strong>{archivoSeleccionado.name}</strong>
+                </p>
+              )}
+            </div>
+
+            <Info icon="shield">
+              Al emitir, el documento quedará disponible inmediatamente en la billetera
+              del estudiante con sello de verificación institucional.
+            </Info>
+
+            <div style={{ display: "flex", gap: "10px", marginTop: "18px" }}>
+              <Button type="submit" icon="check" disabled={subiendo}>
+                {subiendo ? "Subiendo constancia..." : "Subir y emitir ahora"}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={subiendo}
+                onClick={() => setSolicitudAprobando(null)}
+              >
+                Cancelar
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </>
   );
 }

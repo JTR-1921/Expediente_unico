@@ -43,3 +43,47 @@ export async function actualizarEstadoSolicitud(id, nuevoEstado) {
   if (error) throw error;
   return data;
 }
+export async function emitirConConstancia(id, archivo) {
+  let documento_url = null;
+  let documento_nombre = null;
+
+  if (archivo) {
+    const extension = archivo.name.split(".").pop();
+    const rutaUnica = `${id}-${Date.now()}.${extension}`;
+
+    const { error: errorSubida } = await supabase.storage
+      .from("constancias")
+      .upload(rutaUnica, archivo, {
+        cacheControl: "3600",
+        upsert: true,
+      });
+
+    if (errorSubida) {
+      throw new Error("Error al subir el archivo: " + errorSubida.message);
+    }
+
+    const { data: urlData } = supabase.storage
+      .from("constancias")
+      .getPublicUrl(rutaUnica);
+
+    documento_url = urlData.publicUrl;
+    documento_nombre = archivo.name;
+  }
+
+  const { data, error } = await supabase
+    .from("solicitudes")
+    .update({
+      estado: "Disponible",
+      documento_url,
+      documento_nombre,
+    })
+    .eq("id", id)
+    .select()
+    .single();
+
+  if (error) {
+    throw new Error("Error al actualizar la solicitud: " + error.message);
+  }
+
+  return data;
+}
