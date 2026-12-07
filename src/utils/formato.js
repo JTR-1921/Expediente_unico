@@ -16,8 +16,12 @@ export function primerNombre(nombre) {
   return nombre.trim().split(/\s+/)[0];
 }
 
-export function formatearFecha(fechaIso, incluirHora = true) {
-  if (!fechaIso) return "sin fecha";
+export function formatearFecha(fechaISO, incluirHora = true) {
+  if (!fechaISO) return "sin fecha";
+  
+  const fecha = new Date(fechaISO);
+  if (Number.isNaN(fecha.getTime())) return String(fechaISO);
+
   const fechaTexto = fecha.toLocaleDateString("es-DO", {
     day: "numeric",
     month: "short",
