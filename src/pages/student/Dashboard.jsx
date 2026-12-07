@@ -9,10 +9,12 @@ export default function Dashboard() {
   const [solicitudes, setSolicitudes] = useState([]);
 
   useEffect(() => {
-    obtenerSolicitudes()
-      .then((datos) => setSolicitudes(datos))
-      .catch(() => setSolicitudes([]));
-  }, []);
+  if (!usuario?.id) return;
+
+  obtenerSolicitudes(usuario.id)
+    .then((datos) => setSolicitudes(datos))
+    .catch(() => setSolicitudes([]));
+}, [usuario?.id]);
 
   const activas = solicitudes.filter((s) => s.estado !== "Disponible" && s.estado !== "Cancelada");
   const fechaHoy = formatearFecha(new Date().toISOString());

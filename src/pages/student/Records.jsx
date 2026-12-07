@@ -35,7 +35,10 @@ export default function Records() {
   }, [submittedSearch]);
 
   useEffect(() => {
-    obtenerSolicitudes()
+    if (!usuario?.id) return;
+
+    setCargando(true);
+    obtenerSolicitudes(usuario.id)
       .then((datos) => {
         const emitidas = (datos || [])
           .filter((s) => s.estado === "Disponible")
@@ -56,7 +59,7 @@ export default function Records() {
       })
       .catch((err) => console.error("Error cargando credenciales:", err.message))
       .finally(() => setCargando(false));
-  }, [usuario?.nombre]);
+  }, [usuario?.id, usuario?.nombre]);
 
   const credencialesFiltradas = useMemo(() => {
     const q = filter.trim().toLowerCase();

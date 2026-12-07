@@ -28,6 +28,7 @@ export default function NewRequest() {
         institucion: institution,
         programa: program,
         solicitante: usuario?.nombre || "Usuario",
+        usuario_id: usuario.id,
       });
       setSolicitudCreada(creada);
       setStep(4);

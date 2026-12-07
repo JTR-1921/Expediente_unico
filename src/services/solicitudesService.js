@@ -1,37 +1,47 @@
 import { supabase } from "./supabaseClient";
 
-export async function obtenerSolicitudes() {
-  const { data, error } = await supabase
+export async function obtenerSolicitudes(usuarioId = null) {
+  let query = supabase
     .from("solicitudes")
     .select("*")
     .order("created_at", { ascending: false });
 
-  if (error) throw error;
-  return data;
+  if (usuarioId) {
+    query = query.eq("usuario_id", usuarioId);
+  }
+
+  const { data, error } = await query;
+
+  if (error) {
+    throw new Error("Error al obtener solicitudes: " + error.message);
+  }
+
+  return data || [];
 }
 
-export async function crearSolicitud({ servicio, institucion, programa, solicitante }) {
-  const referencia = `SF-2026-${Math.floor(10000 + Math.random() * 90000)}`;
-
+export async function crearSolicitud(solicitud) {
   const { data, error } = await supabase
     .from("solicitudes")
     .insert([
       {
-        referencia,
-        servicio,
-        institucion,
-        programa,
-        estado: "En revisión",
-        solicitante: solicitante || "Usuario",
+        usuario_id: solicitud.usuario_id,
+        referencia: solicitud.referencia,
+        solicitante: solicitud.solicitante,
+        institucion: solicitud.institucion,
+        programa: solicitud.programa,
+        servicio: solicitud.servicio,
+        estado: solicitud.estado || "Recibida",
       },
     ])
     .select()
     .single();
 
-  if (error) throw error;
+  if (error) {
+    throw new Error("Error al crear solicitud: " + error.message);
+  }
+
   return data;
 }
-
 
 export async function actualizarEstadoSolicitud(id, nuevoEstado, observacion = null) {
   const payload = { estado: nuevoEstado };

@@ -35,28 +35,34 @@ function obtenerIndicePaso(estado) {
 }
 
 export default function Tracking() {
-  const { navigate, solicitudActiva, setSolicitudActiva } = useApp();
+  const { navigate, solicitudActiva, usuario, setSolicitudActiva } = useApp();
   const [solicitud, setSolicitud] = useState(solicitudActiva);
   const [cargando, setCargando] = useState(true);
 
-  const sincronizarSolicitud = () => {
-    setCargando(true);
-    obtenerSolicitudes()
-      .then((lista) => {
-        if (!lista || lista.length === 0) return;
-        const encontrada = solicitudActiva
-          ? lista.find((item) => item.id === solicitudActiva.id) || lista[0]
-          : lista[0];
-        setSolicitud(encontrada);
-        setSolicitudActiva(encontrada);
-      })
-      .catch((err) => console.error("Error sincronizando tracking:", err.message))
-      .finally(() => setCargando(false));
-  };
+ const sincronizarSolicitud = () => {
+  if (!usuario?.id) return;
+
+  setCargando(true);
+  obtenerSolicitudes(usuario.id)
+    .then((lista) => {
+      if (!lista || lista.length === 0) {
+        setSolicitud(null);
+        setSolicitudActiva(null);
+        return;
+      }
+      const encontrada = solicitudActiva
+        ? lista.find((item) => item.id === solicitudActiva.id) || lista[0]
+        : lista[0];
+      setSolicitud(encontrada);
+      setSolicitudActiva(encontrada);
+    })
+    .catch((err) => console.error("Error sincronizando tracking:", err.message))
+    .finally(() => setCargando(false));
+};
 
   useEffect(() => {
     sincronizarSolicitud();
-  }, []);
+  }, [usuario?.id]);
 
   if (cargando && !solicitud) {
     return (

@@ -5,17 +5,19 @@ import { formatearFecha } from "../../utils/formato";
 import { Button, PageTitle, StatusBadge } from "../../components/ui";
 
 export default function Requests() {
-  const { navigate, setSolicitudActiva } = useApp();
+  const { navigate, usuario, setSolicitudActiva } = useApp();
   const [tab, setTab] = useState("Activas");
   const [solicitudes, setSolicitudes] = useState([]);
   const [cargando, setCargando] = useState(true);
 
   useEffect(() => {
-    obtenerSolicitudes()
-      .then((datos) => setSolicitudes(datos))
-      .catch((err) => console.error("Error cargando solicitudes:", err.message))
-      .finally(() => setCargando(false));
-  }, []);
+  if (!usuario?.id) return;
+
+  obtenerSolicitudes(usuario.id)
+    .then((datos) => setSolicitudes(datos))
+    .catch((err) => console.error("Error cargando solicitudes:", err.message))
+    .finally(() => setCargando(false));
+}, [usuario?.id]);
 
   const activas = solicitudes.filter(
     (s) => s.estado !== "Disponible" && s.estado !== "Cancelada"
