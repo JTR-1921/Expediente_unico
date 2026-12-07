@@ -5,7 +5,7 @@ import { formatearFecha, obtenerIniciales, primerNombre } from "../../utils/form
 import { Button, Icon, SectionHeading, StatusBadge } from "../../components/ui";
 
 export default function Dashboard() {
-  const { usuario, navigate, shares, setSolicitudActiva } = useApp();
+  const { usuario, navigate, shares=[], setSolicitudActiva } = useApp();
   const [solicitudes, setSolicitudes] = useState([]);
 
   useEffect(() => {

@@ -1,11 +1,13 @@
+import { useState } from "react";
 import { AppProvider, useApp } from "./context/AppContext";
 import Sidebar from "./components/Sidebar";
-import { Icon, Logo } from "./components/ui";
+
+
+import { Button, Icon, Logo, Modal } from "./components/ui";
 
 import Login from "./pages/auth/Login";
 import Registration from "./pages/auth/Registration";
 import PublicVerification from "./pages/auth/PublicVerification";
-
 
 import Dashboard from "./pages/student/Dashboard";
 import Records from "./pages/student/Records";
@@ -59,7 +61,13 @@ function MainShell() {
     setSubmittedSearch,
     publicParam,
     revoked,
+    cerrarSesion,
+    avisoInactividad,
+    segundosRestantes,
+    extenderSesion,
   } = useApp();
+
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   if (cargandoSesion) {
     return (
@@ -69,7 +77,7 @@ function MainShell() {
       </div>
     );
   }
-  
+
   if (page === "register") return <Registration />;
 
   if (page.startsWith("verify")) {
@@ -83,7 +91,19 @@ function MainShell() {
             : "valid";
     return <PublicVerification key={page} initialStatus={status} />;
   }
-  if (!usuario || page === "login") return <Login />;
+
+  if (!usuario || page === "login") return (
+    <>
+      <Login />
+      {toast && (
+        <div className="toast" role="status">
+          <Icon name="check" size={16} />
+          <span>{toast}</span>
+        </div>
+      )}
+    </>
+  );
+
 
   let content;
   if (page === "home") content = <Dashboard />;
@@ -104,9 +124,32 @@ function MainShell() {
 
   return (
     <div className={`app-shell portal-${portal}`}>
-      <Sidebar />
+      <Sidebar
+        mobileOpen={mobileMenuOpen}
+        onClose={() => setMobileMenuOpen(false)}
+      />
+
       <div className="app-body">
         <header className="topbar">
+          <div className="topbar-left-mobile">
+            <button
+              type="button"
+              className="icon-button mobile-menu-btn"
+              aria-label="Abrir menú de navegación"
+              onClick={() => setMobileMenuOpen(true)}
+            >
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <line x1="3" y1="6" x2="21" y2="6" />
+                <line x1="3" y1="12" x2="21" y2="12" />
+                <line x1="3" y1="18" x2="21" y2="18" />
+              </svg>
+            </button>
+
+            <button type="button" className="mobile-brand" onClick={() => navigate("home")}>
+              <Logo />
+            </button>
+          </div>
+
           <div className="desktop-breadcrumb">
             <span>
               {portal === "institution"
@@ -118,10 +161,6 @@ function MainShell() {
             <Icon name="chevron" size={13} />
             <strong>{PAGE_LABELS[page] || page}</strong>
           </div>
-
-          <button type="button" className="mobile-brand" onClick={() => navigate("home")}>
-            <Logo />
-          </button>
 
           <div className="topbar-right">
             <form
@@ -162,6 +201,20 @@ function MainShell() {
           <span>{toast}</span>
         </div>
       )}
+      {avisoInactividad && (
+  <Modal title="¿Sigues ahí?" onClose={extenderSesion}>
+    <p>
+      Por tu seguridad, tu sesión se cerrará automáticamente en{" "}
+      <strong>{segundosRestantes} segundos</strong> debido a inactividad.
+    </p>
+    <div style={{ display: "flex", gap: "10px", marginTop: "18px" }}>
+      <Button onClick={extenderSesion}>Continuar conectado</Button>
+      <Button variant="ghost" onClick={() => cerrarSesion("manual")}>
+        Cerrar sesión ahora
+      </Button>
+    </div>
+  </Modal>
+)}
     </div>
   );
 }
