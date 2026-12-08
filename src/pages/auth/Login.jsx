@@ -1,130 +1,386 @@
 import { useState } from "react";
 import { useApp } from "../../context/AppContext";
-import { iniciarSesion } from "../../services/usuariosService";
-import { primerNombre } from "../../utils/formato";
-import { Badge, Button, Field, Icon, Info, Logo } from "../../components/ui";
+import { loginUsuario, registrarUsuario } from "../../services/usuariosService";
 
 export default function Login() {
-  const { setUsuario, navigate, notify } = useApp();
+  const { iniciarSesion } = useApp();
 
-  const [email, setEmail] = useState("");
+  const [modo, setModo] = useState("login"); // "login" | "register"
+  const [tipoUsuario, setTipoUsuario] = useState("student"); // "student" | "institution"
+  const [nombre, setNombre] = useState("");
+  const [correo, setCorreo] = useState("");
   const [password, setPassword] = useState("");
-  const [errorMsg, setErrorMsg] = useState("");
   const [cargando, setCargando] = useState(false);
+  const [error, setError] = useState("");
 
-  const manejarLogin = async (e) => {
+  const esInstitucion = tipoUsuario === "institution";
+
+  const manejarSubmit = async (e) => {
     e.preventDefault();
-    setErrorMsg("");
+    setError("");
+
+    if (!correo.trim() || !password.trim()) {
+      setError("Completa tu correo y contraseña.");
+      return;
+    }
+
+    if (modo === "register" && !nombre.trim()) {
+      setError(
+        esInstitucion
+          ? "Escribe el nombre de la institución."
+          : "Escribe tu nombre completo."
+      );
+      return;
+    }
 
     try {
       setCargando(true);
-      const usuarioEncontrado = await iniciarSesion({
-        correo: email,
-        contrasena: password,
-      });
+      let userData;
 
-      localStorage.setItem("expediente_usuario_id", usuarioEncontrado.id);
-      setUsuario(usuarioEncontrado);
-      navigate("home");
-      notify(`¡Qué bueno verte de nuevo, ${primerNombre(usuarioEncontrado.nombre)}!`);
+      if (modo === "register") {
+        userData = await registrarUsuario({
+          nombre,
+          correo,
+          password,
+          rol: tipoUsuario,
+        });
+      } else {
+        userData = await loginUsuario(correo, password, tipoUsuario);
+      }
+
+      iniciarSesion(userData);
     } catch (err) {
-      setErrorMsg(err.message);
+      setError(err.message);
     } finally {
       setCargando(false);
     }
   };
 
   return (
-    <div className="registration-layout">
-      <div className="registration-brand">
-        <Logo light />
-        <div>
-          <span className="eyebrow">TU HISTORIA SIEMPRE CONTIGO</span>
-          <h1>
-            Bienvenido
-            <br />
-            de vuelta a
-            <br />
-            <span>tu expediente.</span>
-          </h1>
-          <p>
-            Accede a tus credenciales verificadas,
-            <br />
-            solicitudes y accesos compartidos.
-          </p>
-          <div className="registration-illustration">
-            <div className="floating-file">
-              <Icon name="shield" size={40} />
-              <span>Acceso protegido y cifrado.</span>
-              <Badge>Identidad verificada</Badge>
-            </div>
-          </div>
+    <div
+      style={{
+        minHeight: "100dvh",
+        display: "grid",
+        placeItems: "center",
+        background: "#f8fafc",
+        padding: "20px",
+      }}
+    >
+      <div
+        className="card"
+        style={{
+          width: "100%",
+          maxWidth: "430px",
+          padding: "32px 28px",
+          background: "#ffffff",
+          borderRadius: "16px",
+          border: "1px solid #e2e8f0",
+          boxShadow: "0 12px 32px rgba(15, 23, 42, 0.06)",
+        }}
+      >
+        {/* Marca */}
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "10px",
+            marginBottom: "20px",
+          }}
+        >
+          <span
+            style={{
+              width: "34px",
+              height: "34px",
+              borderRadius: "9px",
+              background: "#172143",
+              color: "#ffffff",
+              fontWeight: 800,
+              fontSize: "0.95rem",
+              display: "grid",
+              placeItems: "center",
+            }}
+          >
+            eu
+          </span>
+          <strong style={{ fontSize: "1.15rem", color: "#0f172a" }}>
+            Expediente único
+          </strong>
         </div>
-        <span className="registration-copyright">
-          Expediente único · Tu historia, siempre contigo.
-        </span>
-      </div>
 
-      <div className="registration-content">
-        <div className="registration-mobile-logo">
-          <Logo />
-        </div>
+        <h1 style={{ fontSize: "1.45rem", margin: "0 0 6px", color: "#0f172a" }}>
+          {modo === "login" ? "Bienvenido de vuelta" : "Crear nueva cuenta"}
+        </h1>
+        <p style={{ margin: "0 0 20px", color: "#64748b", fontSize: "0.92rem" }}>
+          {esInstitucion
+            ? "Accede al portal institucional para gestionar y emitir constancias."
+            : "Accede a tu billetera académica personal y solicita tus documentos."}
+        </p>
 
-        <form onSubmit={manejarLogin}>
-          <span className="eyebrow">INICIO DE SESIÓN</span>
-          <h1>Ingresa a tu cuenta</h1>
-          <p>Usa el correo electrónico y la contraseña con los que creaste tu billetera.</p>
-
-          <Field label="Correo electrónico">
-            <input
-              type="email"
-              autoComplete="email"
-              required
-              placeholder="nombre@correo.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </Field>
-
-          <Field label="Contraseña">
-            <input
-              type="password"
-              autoComplete="current-password"
-              required
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </Field>
-
-          {errorMsg && (
-            <Info icon="alert">
-              <strong style={{ color: "#b91c1c" }}>{errorMsg}</strong>
-            </Info>
-          )}
-
-          <Button type="submit" className="full-width" disabled={cargando}>
-            {cargando ? "Verificando..." : "Iniciar sesión"}
-            <Icon name="arrow" size={17} />
-          </Button>
-
-          <p className="terms"  style={{ marginTop: "18px", textAlign: "center", fontSize: "14px", color: "#6b7280" }}>
-            
-            ¿Aún no tienes tu billetera académica?{" "}
+        {/* Selector de tipo de usuario */}
+        <div style={{ marginBottom: "18px" }}>
+          <label
+            style={{
+              display: "block",
+              fontSize: "0.85rem",
+              fontWeight: 600,
+              color: "#334155",
+              marginBottom: "6px",
+            }}
+          >
+            Tipo de usuario
+          </label>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1fr 1fr",
+              gap: "6px",
+              padding: "4px",
+              borderRadius: "10px",
+              background: "#f1f5f9",
+              border: "1px solid #e2e8f0",
+            }}
+          >
             <button
               type="button"
-              className="inline-link"
-              onClick={() => navigate("register")}
-              
+              onClick={() => {
+                setTipoUsuario("student");
+                setError("");
+              }}
+              style={{
+                padding: "9px 12px",
+                borderRadius: "8px",
+                border: "none",
+                fontWeight: 600,
+                fontSize: "0.9rem",
+                cursor: "pointer",
+                background: tipoUsuario === "student" ? "#172143" : "transparent",
+                color: tipoUsuario === "student" ? "#ffffff" : "#475569",
+                transition: "all 0.15s ease",
+              }}
             >
-              Crear cuenta nueva
+              Estudiante
             </button>
-          </p>
+            <button
+              type="button"
+              onClick={() => {
+                setTipoUsuario("institution");
+                setError("");
+              }}
+              style={{
+                padding: "9px 12px",
+                borderRadius: "8px",
+                border: "none",
+                fontWeight: 600,
+                fontSize: "0.9rem",
+                cursor: "pointer",
+                background:
+                  tipoUsuario === "institution" ? "#172143" : "transparent",
+                color: tipoUsuario === "institution" ? "#ffffff" : "#475569",
+                transition: "all 0.15s ease",
+              }}
+            >
+              Institución
+            </button>
+          </div>
+        </div>
+
+        <form onSubmit={manejarSubmit}>
+          {modo === "register" && (
+            <div style={{ marginBottom: "14px" }}>
+              <label
+                htmlFor="login-nombre"
+                style={{
+                  display: "block",
+                  fontSize: "0.85rem",
+                  fontWeight: 600,
+                  color: "#334155",
+                  marginBottom: "6px",
+                }}
+              >
+                {esInstitucion ? "Nombre de la institución" : "Nombre completo"}
+              </label>
+              <input
+                id="login-nombre"
+                type="text"
+                value={nombre}
+                onChange={(e) => setNombre(e.target.value)}
+                disabled={cargando}
+                placeholder={
+                  esInstitucion
+                    ? "Ej. PUCMM - Registro Académico"
+                    : "Ej. Jasiel Ignacio Taveras"
+                }
+                style={{
+                  width: "100%",
+                  padding: "10px 12px",
+                  borderRadius: "10px",
+                  border: "1px solid #cbd5e1",
+                  fontSize: "0.95rem",
+                  boxSizing: "border-box",
+                }}
+              />
+            </div>
+          )}
+
+          <div style={{ marginBottom: "14px" }}>
+            <label
+              htmlFor="login-correo"
+              style={{
+                display: "block",
+                fontSize: "0.85rem",
+                fontWeight: 600,
+                color: "#334155",
+                marginBottom: "6px",
+              }}
+            >
+              Correo electrónico
+            </label>
+            <input
+              id="login-correo"
+              type="email"
+              value={correo}
+              onChange={(e) => setCorreo(e.target.value)}
+              disabled={cargando}
+              placeholder={
+                esInstitucion
+                  ? "registro@institucion.edu.do"
+                  : "estudiante@correo.com"
+              }
+              style={{
+                width: "100%",
+                padding: "10px 12px",
+                borderRadius: "10px",
+                border: "1px solid #cbd5e1",
+                fontSize: "0.95rem",
+                boxSizing: "border-box",
+              }}
+            />
+          </div>
+
+          <div style={{ marginBottom: "18px" }}>
+            <label
+              htmlFor="login-password"
+              style={{
+                display: "block",
+                fontSize: "0.85rem",
+                fontWeight: 600,
+                color: "#334155",
+                marginBottom: "6px",
+              }}
+            >
+              Contraseña
+            </label>
+            <input
+              id="login-password"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={cargando}
+              placeholder="••••••••"
+              style={{
+                width: "100%",
+                padding: "10px 12px",
+                borderRadius: "10px",
+                border: "1px solid #cbd5e1",
+                fontSize: "0.95rem",
+                boxSizing: "border-box",
+              }}
+            />
+          </div>
+
+          {error && (
+            <div
+              style={{
+                padding: "10px 12px",
+                borderRadius: "10px",
+                background: "#fef2f2",
+                border: "1px solid #fecaca",
+                color: "#b91c1c",
+                fontSize: "0.85rem",
+                marginBottom: "16px",
+              }}
+            >
+              {error}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={cargando}
+            style={{
+              width: "100%",
+              padding: "11px 16px",
+              borderRadius: "10px",
+              border: "none",
+              background: "#172143",
+              color: "#ffffff",
+              fontWeight: 600,
+              fontSize: "0.95rem",
+              cursor: cargando ? "not-allowed" : "pointer",
+              opacity: cargando ? 0.75 : 1,
+            }}
+          >
+            {cargando
+              ? "Procesando..."
+              : modo === "login"
+                ? `Entrar como ${esInstitucion ? "Institución" : "Estudiante"}`
+                : `Registrar ${esInstitucion ? "Institución" : "Estudiante"}`}
+          </button>
         </form>
 
-        <div className="secure-caption">
-          <Icon name="lock" size={13} />
-          Tu información, siempre bajo tu control.
+        <div
+          style={{
+            marginTop: "18px",
+            paddingTop: "16px",
+            borderTop: "1px solid #e2e8f0",
+            textAlign: "center",
+            fontSize: "0.88rem",
+            color: "#64748b",
+          }}
+        >
+          {modo === "login" ? (
+            <>
+              ¿Aún no tienes cuenta?{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setModo("register");
+                  setError("");
+                }}
+                style={{
+                  background: "none",
+                  border: "none",
+                  color: "#2563eb",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  padding: 0,
+                }}
+              >
+                Regístrate aquí
+              </button>
+            </>
+          ) : (
+            <>
+              ¿Ya tienes cuenta?{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setModo("login");
+                  setError("");
+                }}
+                style={{
+                  background: "none",
+                  border: "none",
+                  color: "#2563eb",
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  padding: 0,
+                }}
+              >
+                Inicia sesión
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>

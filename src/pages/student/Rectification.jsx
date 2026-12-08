@@ -1,13 +1,38 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../../context/AppContext";
 import { Button, Field, Icon, Info, PageTitle, Success } from "../../components/ui";
 
+const INSTITUCIONES_DEFAULT = ["PUCMM", "UASD", "UNAD", "INFOTEP", "MINERD"];
+
 export default function Rectification() {
-  const { navigate, notify } = useApp();
-  const [institution, setInstitution] = useState("PUCMM");
+  const { instituciones = [], navigate, notify } = useApp();
+
+  const listaInstituciones = useMemo(() => {
+    const combinadas = [...INSTITUCIONES_DEFAULT];
+    const vistas = new Set(combinadas.map((i) => i.trim().toLowerCase()));
+
+    (instituciones || []).forEach((inst) => {
+      const nombre = (inst || "").trim();
+      const clave = nombre.toLowerCase();
+      if (nombre && !vistas.has(clave)) {
+        vistas.add(clave);
+        combinadas.push(nombre);
+      }
+    });
+
+    return combinadas;
+  }, [instituciones]);
+
+  const [institution, setInstitution] = useState(listaInstituciones[0] || "PUCMM");
   const [field, setField] = useState("Nombre completo en documento");
   const [detail, setDetail] = useState("");
   const [sent, setSent] = useState(false);
+
+  useEffect(() => {
+    if (!institution && listaInstituciones.length > 0) {
+      setInstitution(listaInstituciones[0]);
+    }
+  }, [institution, listaInstituciones]);
 
   if (sent) {
     return (
@@ -40,10 +65,11 @@ export default function Rectification() {
         >
           <Field label="Institución emisora">
             <select value={institution} onChange={(e) => setInstitution(e.target.value)}>
-              <option value="PUCMM">PUCMM</option>
-              <option value="UASD">UASD</option>
-              <option value="INFOTEP">INFOTEP</option>
-              <option value="MINERD">MINERD</option>
+              {listaInstituciones.map((inst) => (
+                <option key={inst} value={inst}>
+                  {inst}
+                </option>
+              ))}
             </select>
           </Field>
           <Field label="Dato a corregir">

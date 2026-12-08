@@ -1,107 +1,170 @@
-import { supabase } from "./supabaseClient";
+import { supabase } from "./supabaseClient"; // <-- Mantén tu ruta actual si se llama distinto
 
-export async function verificarUsuarioExistente({ correo, numero_documento }) {
-  const filtros = [];
-  if (correo) filtros.push(`correo.ilike."${correo.trim()}"`);
-  if (numero_documento) filtros.push(`numero_documento.eq."${numero_documento.trim()}"`);
+export const INSTITUCIONES_BASE = [
+  "PUCMM",
+  "INTEC",
+  "UNIBE",
+  "UASD",
+  "UNPHU",
+];
 
-  if (filtros.length === 0) return null;
+export async function obtenerInstituciones() {
+  try {
+    const { data, error } = await supabase
+      .from("usuarios")
+      .select("nombre, rol")
+      .eq("rol", "institution");
 
-  const { data, error } = await supabase
-    .from("usuarios")
-    .select("id, correo, numero_documento")
-    .or(filtros.join(","))
-    .limit(1)
-    .maybeSingle();
+    if (error) {
+      console.error("Error cargando instituciones:", error.message);
+      return [...INSTITUCIONES_BASE];
+    }
 
-  if (error) throw error;
-  return data;
+    const combinadas = [...INSTITUCIONES_BASE];
+    const vistas = new Set(combinadas.map((n) => n.trim().toLowerCase()));
+
+    (data || []).forEach((u) => {
+      const nombreLimpio = (u.nombre || "").trim();
+      const clave = nombreLimpio.toLowerCase();
+      if (nombreLimpio && !vistas.has(clave)) {
+        vistas.add(clave);
+        combinadas.push(nombreLimpio);
+      }
+    });
+
+    return combinadas;
+  } catch (err) {
+    console.error("Error inesperado cargando instituciones:", err);
+    return [...INSTITUCIONES_BASE];
+  }
 }
 
-export async function registrarUsuario({
-  nombre,
-  correo,
-  telefono,
-  contrasena,
-  tipo_documento,
-  numero_documento,
-}) {
-  if (!contrasena || contrasena.trim().length < 6) {
-    throw new Error("Debes crear una contraseña válida de al menos 6 caracteres.");
+export async function verificarUsuarioExistente(...criterios) {
+  const valores = criterios
+    .filter((v) => v !== undefined && v !== null && String(v).trim() !== "")
+    .map((v) => String(v).trim().toLowerCase());
+
+  if (valores.length === 0) return null;
+
+  const { data, error } = await supabase.from("usuarios").select("*");
+
+  if (error) {
+    throw new Error("Error al verificar usuario: " + error.message);
   }
 
-  const existente = await verificarUsuarioExistente({ correo, numero_documento });
+  const encontrado = (data || []).find((u) => {
+    const campos = [
+      u.correo,
+      u.email,
+      u.identificacion,
+      u.cedula,
+      u.matricula,
+    ]
+      .filter(Boolean)
+      .map((c) => String(c).trim().toLowerCase());
 
-  if (existente) {
-    const err = new Error(
-      "Ya existe una cuenta con este correo o número de documento. Inicia sesión para continuar."
+    return valores.some((val) => campos.includes(val));
+  });
+
+  return encontrado || null;
+}
+
+export async function loginUsuario(correo, password, rolSeleccionado = null) {
+  const correoLimpio = correo.trim().toLowerCase();
+  const claveLimpia = password.trim();
+
+  const { data, error } = await supabase.from("usuarios").select("*");
+
+  if (error) {
+    throw new Error("Error al conectar con la base de datos: " + error.message);
+  }
+
+  const encontrado = (data || []).find((u) => {
+    const emailDb = (u.correo || u.email || "").trim().toLowerCase();
+    const passDb = String(u.contrasena || u.password || u.clave || "").trim();
+    return emailDb === correoLimpio && passDb === claveLimpia;
+  });
+
+  if (!encontrado) {
+    throw new Error("Correo o contraseña incorrectos.");
+  }
+
+  if (rolSeleccionado && encontrado.rol && encontrado.rol !== rolSeleccionado) {
+    const rolReal =
+      encontrado.rol === "institution" ? "Institución" : "Estudiante";
+    throw new Error(
+      `Esta cuenta pertenece al portal de ${rolReal}. Cambia el tipo de usuario arriba.`
     );
-    err.code = "USUARIO_EXISTENTE";
-    throw err;
   }
 
-  const bloque1 = Math.random().toString(36).substring(2, 6).toUpperCase();
-  const bloque2 = Math.random().toString(36).substring(2, 6).toUpperCase();
-  const identificador_unico = `SF-${bloque1}-${bloque2}`;
+  if (rolSeleccionado && !encontrado.rol) {
+    await supabase
+      .from("usuarios")
+      .update({ rol: rolSeleccionado })
+      .eq("id", encontrado.id);
+    encontrado.rol = rolSeleccionado;
+  }
 
-  const { data, error } = await supabase
+  return encontrado;
+}
+
+export async function registrarUsuario(
+  datosONombre,
+  correoArg,
+  passwordArg,
+  rolArg = "student"
+) {
+  const esObjeto = typeof datosONombre === "object" && datosONombre !== null;
+
+  const nombreLimpio = (
+    esObjeto ? datosONombre.nombre : datosONombre || ""
+  ).trim();
+  const correoLimpio = (
+    esObjeto ? datosONombre.correo || datosONombre.email : correoArg || ""
+  )
+    .trim()
+    .toLowerCase();
+  const claveLimpia = String(
+    esObjeto
+      ? datosONombre.contrasena || datosONombre.password || datosONombre.clave
+      : passwordArg || ""
+  ).trim();
+  const rolFinal = (esObjeto ? datosONombre.rol : rolArg) || "student";
+
+  let { data, error } = await supabase
     .from("usuarios")
     .insert([
       {
-        nombre: nombre.trim(),
-        correo: correo.trim().toLowerCase(),
-        telefono: telefono.trim(),
-        contrasena,
-        tipo_documento,
-        numero_documento: numero_documento.trim(),
-        identificador_unico,
+        nombre: nombreLimpio,
+        correo: correoLimpio,
+        contrasena: claveLimpia,
+        rol: rolFinal,
       },
     ])
     .select()
     .single();
 
-  if (error) throw error;
-  return data;
-}
+  if (error && error.code === "42703") {
+    const retry = await supabase
+      .from("usuarios")
+      .insert([
+        {
+          nombre: nombreLimpio,
+          email: correoLimpio,
+          password: claveLimpia,
+          rol: rolFinal,
+        },
+      ])
+      .select()
+      .single();
 
-export async function iniciarSesion({ correo, contrasena }) {
-  if (!correo?.trim() || !contrasena) {
-    throw new Error("Ingresa tu correo electrónico y tu contraseña.");
+    data = retry.data;
+    error = retry.error;
   }
 
-  const { data: usuario, error } = await supabase
-    .from("usuarios")
-    .select("*")
-    .ilike("correo", correo.trim())
-    .limit(1)
-    .maybeSingle();
-
-  if (error) throw error;
-
-  if (!usuario) {
-    throw new Error("No encontramos ninguna cuenta registrada con ese correo.");
+  if (error) {
+    throw new Error("No se pudo crear la cuenta: " + error.message);
   }
 
-  if (!usuario.contrasena) {
-    throw new Error(
-      "Esta cuenta de prueba no tiene contraseña asignada. Configúrala en Supabase o crea una cuenta nueva."
-    );
-  }
-
-  if (usuario.contrasena !== contrasena) {
-    throw new Error("La contraseña ingresada es incorrecta.");
-  }
-
-  return usuario;
-}
-
-export async function obtenerUsuarioPorId(id) {
-  const { data, error } = await supabase
-    .from("usuarios")
-    .select("*")
-    .eq("id", id)
-    .single();
-
-  if (error) throw error;
   return data;
 }

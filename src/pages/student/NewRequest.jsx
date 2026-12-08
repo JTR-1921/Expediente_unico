@@ -1,18 +1,42 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../../context/AppContext";
 import { crearSolicitud } from "../../services/solicitudesService";
 import { Button, Field, Icon, Info, PageTitle, Stepper, Success } from "../../components/ui";
 
+const INSTITUCIONES_DEFAULT = ["PUCMM", "UNAD", "UASD", "INFOTEP", "MINERD"];
+
 export default function NewRequest() {
-  const { usuario, navigate, setSolicitudActiva } = useApp();
+  const { usuario, instituciones = [], navigate, setSolicitudActiva } = useApp();
+
+  const listaInstituciones = useMemo(() => {
+    const combinadas = [...INSTITUCIONES_DEFAULT];
+    const vistas = new Set(combinadas.map((i) => i.trim().toLowerCase()));
+
+    (instituciones || []).forEach((inst) => {
+      const nombre = (inst || "").trim();
+      const clave = nombre.toLowerCase();
+      if (nombre && !vistas.has(clave)) {
+        vistas.add(clave);
+        combinadas.push(nombre);
+      }
+    });
+
+    return combinadas;
+  }, [instituciones]);
 
   const [step, setStep] = useState(0);
   const [service, setService] = useState("Récord de notas");
-  const [institution, setInstitution] = useState("");
+  const [institution, setInstitution] = useState(listaInstituciones[0] || "PUCMM");
   const [program, setProgram] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [guardando, setGuardando] = useState(false);
-  const [solicitudCreada, setSolicitudCreada] = useState("Recibida");
+  const [solicitudCreada, setSolicitudCreada] = useState(null);
+
+  useEffect(() => {
+    if (!institution && listaInstituciones.length > 0) {
+      setInstitution(listaInstituciones[0]);
+    }
+  }, [institution, listaInstituciones]);
 
   const manejarContinuar = async (e) => {
     e.preventDefault();
@@ -21,11 +45,17 @@ export default function NewRequest() {
       return;
     }
 
+    const institucionFinal = institution || listaInstituciones[0] || "PUCMM";
+    const referencia = `SF-${new Date().getFullYear()}-${Math.floor(
+      10000 + Math.random() * 90000
+    )}`;
+
     try {
       setGuardando(true);
       const creada = await crearSolicitud({
+        referencia,
         servicio: service,
-        institucion: institution,
+        institucion: institucionFinal,
         programa: program,
         solicitante: usuario?.nombre || "Usuario",
         usuario_id: usuario.id,
@@ -73,7 +103,7 @@ export default function NewRequest() {
           >
             Dar seguimiento a mi solicitud
           </Button>
-          <Button variant="ghost" onClick={() => navigate("home")}>
+          <Button variant="ghost" onClick={() => navigate("dashboard")}>
             Volver al inicio
           </Button>
         </Success>
@@ -114,10 +144,11 @@ export default function NewRequest() {
               <p>Indica la entidad emisora y tu programa académico.</p>
               <Field label="Institución educativa">
                 <select value={institution} onChange={(e) => setInstitution(e.target.value)}>
-                  <option value="PUCMM">PUCMM</option>
-                  <option value="UASD">UASD</option>
-                  <option value="INFOTEP">INFOTEP</option>
-                  <option value="MINERD">MINERD</option>
+                  {listaInstituciones.map((inst) => (
+                    <option key={inst} value={inst}>
+                      {inst}
+                    </option>
+                  ))}
                 </select>
               </Field>
               <Field label="Carrera o programa">
@@ -202,7 +233,12 @@ export default function NewRequest() {
           </Button>
 
           {step > 0 && (
-            <Button variant="ghost" className="full-width" onClick={() => setStep(step - 1)}>
+            <Button
+              type="button"
+              variant="ghost"
+              className="full-width"
+              onClick={() => setStep(step - 1)}
+            >
               Volver al paso anterior
             </Button>
           )}
